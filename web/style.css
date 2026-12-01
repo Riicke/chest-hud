@@ -111,14 +111,14 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .stage.crowd2 .tag-count,.stage.crowd2 .tag-kda{font-size:15px;padding:1px 8px}
 .stage.crowd2 .tag-name{font-size:15px;padding:2px 9px}
 .stage.crowd2 .ped.me .tag-name{font-size:18px}
-.stage.crowd2 .tag-skin{font-size:9px}
+.stage.crowd2 .tag-skin{font-size:8px}
 .tag-kda{display:flex;align-items:center;gap:6px;font-family:var(--fn);font-size:18px;color:#fff;
   background:linear-gradient(180deg,#e8384a,#a3122a);padding:2px 11px;transform:skewX(-10deg);box-shadow:0 4px 12px rgba(0,0,0,.35)}
 .tag-kda small{font-size:11px;opacity:.8;letter-spacing:.5px}
 .tag-name{font-family:var(--fn);font-size:20px;letter-spacing:.4px;padding:3px 14px;background:rgba(2,10,38,.78);
   border-left:4px solid var(--rc,#5cc1ff);text-shadow:0 2px 4px rgba(0,0,0,.6)}
 .ped.me .tag-name{font-size:24px;border-left-color:var(--yellow)}
-.tag-skin{font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--rcl,#bfe3ff);
+.tag-skin{font-size:9.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--rcl,#bfe3ff);
   text-shadow:0 1px 3px rgba(0,0,0,.9)}
 .stage-note{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);font-size:11px;color:rgba(220,235,255,.75);
   text-align:center;max-width:560px;text-shadow:0 1px 3px rgba(0,0,0,.7);z-index:4}
@@ -349,6 +349,18 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .tut-folder .mc-link{width:auto;flex:none;padding:8px 14px}
 .tut-note{font-size:11px;color:var(--faint);text-align:center}
 @media (max-width:1100px){.tut-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* carregando o histórico pela 1ª vez */
+.ld{max-width:620px;margin:5vh auto 0;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+.ld-chest{width:150px;height:150px;object-fit:contain;animation:ldbob 1.4s ease-in-out infinite;filter:drop-shadow(0 12px 18px rgba(0,0,0,.5))}
+@keyframes ldbob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-14px) rotate(3deg)}}
+.ld h2{font-family:var(--fn);font-weight:400;font-size:40px;text-transform:uppercase;transform:skewX(-6deg);line-height:1}
+.ld-sub{color:var(--muted);font-size:14px}
+.ld-bar{width:100%;height:18px;margin-top:8px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.15);transform:skewX(-12deg);overflow:hidden}
+.ld-bar i{display:block;height:100%;width:2%;background:linear-gradient(90deg,var(--yellow2),var(--yellow));
+  box-shadow:0 0 16px rgba(255,224,58,.6);transition:width .6s ease}
+.ld-row{width:100%;display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--muted)}
+.ld-row b{font-family:var(--fn);font-weight:400;font-size:18px;color:#fff;letter-spacing:.4px}
+.ld-note{font-size:12px;color:var(--faint);margin-top:8px}
 
 /* ---------- barra do controle ---------- */
 .gp-bar{position:fixed;left:0;right:0;bottom:0;height:var(--foot);z-index:20;display:flex;align-items:center;justify-content:flex-end;gap:26px;

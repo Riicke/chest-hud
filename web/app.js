@@ -12,6 +12,7 @@ const RARITY_BG = {common:["#8a99aa","#3b4652"], uncommon:["#7ed321","#2b6b0f"],
 
 let DATA = null, PAGE = "last", EXPANDED = false, SIG = "", MAP = null, MAP_MODE = "spawns", MAP_IMG = null, LAST_ID = null;
 let SEL = null;   // id da partida que está sendo vista (null = a última)
+let LOADED_ONCE = false, WAS_LOADING = false, LOAD_T0 = null;
 // ?tutorial força a tela de "ligue os replays" (prévia / prints do README), com um caminho genérico
 const FORCE_TUT = new URLSearchParams(location.search).has("tutorial");
 
@@ -40,13 +41,15 @@ async function load(){
   try{
     const res = await fetch("/api/data",{cache:"no-store"});
     const d = await res.json();
-    const sig = d.status + "|" + d.matches.length + "|" + d.replayCount + "|" + d.demosExists + "|" + d.demosDir + "|" + (d.matches.at(-1)?.id||"") + "|" + d.skinVersion + "|" + Object.keys(d.skinInfo||{}).length + "|" + d.rev;
+    const sig = d.status + "|" + d.matches.length + "|" + d.replayCount + "|" + d.demosExists + "|" + d.demosDir + "|" + (d.matches.at(-1)?.id||"") + "|" + d.skinVersion + "|" + Object.keys(d.skinInfo||{}).length + "|" + d.rev + "|" + JSON.stringify(d.loading);
     DATA = d;
     renderStatus();
     if(sig !== SIG){ SIG = sig; render(); }
+    // partida nova = volta pra última, notifica e foca. Nunca durante a 1ª leitura do histórico
+    // (nem no primeiro poll depois dela), senão cada replay antigo viraria uma notificação.
     const newLast = d.matches.at(-1)?.id || null;
-    if(LAST_ID !== null && newLast && newLast !== LAST_ID){ onNewMatch(d.matches.at(-1)); }
-    LAST_ID = newLast;
+    if(LOADED_ONCE && newLast && newLast !== LAST_ID && !d.loading && !WAS_LOADING){ onNewMatch(d.matches.at(-1)); }
+    LAST_ID = newLast; WAS_LOADING = !!d.loading; LOADED_ONCE = true;
     if(!MAP){ fetch("/api/map").then(r=>r.json()).then(mm=>{ MAP=mm; if(PAGE==="map") renderMap(); }).catch(()=>{}); }
   }catch(e){ /* servidor reiniciando */ }
 }
@@ -77,10 +80,15 @@ function renderStatus(){
   if(img.getAttribute("src") !== want) img.setAttribute("src", want);
 }
 
+// tela cheia de carregamento: 1ª vez que o app lê a pasta (ou muitos replays de uma vez)
+const fullLoading = () => !FORCE_TUT && DATA.loading && (DATA.loading.fresh || DATA.loading.total >= 10);
+
 function render(){
-  const has = DATA.matches.length > 0 && !FORCE_TUT;
+  const loading = fullLoading();
+  const has = DATA.matches.length > 0 && !FORCE_TUT && !loading;
   $("#empty-state").classList.toggle("hidden", has);
   for(const p of ["last","dash","map","event"]) $("#page-"+p).classList.toggle("hidden", !has || PAGE!==p);
+  if(loading){ renderLoading(); return; }
   if(!has){ renderEmpty(); return; }
   if(PAGE==="last") renderLast(); else if(PAGE==="dash") renderDash(); else if(PAGE==="event") renderEvent(); else renderMap();
 }
@@ -90,6 +98,35 @@ function setPage(key){
   document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active", x.dataset.page===key));
   $(".main").scrollTo({top:0});
   render();
+}
+
+/* ---------- 1ª leitura dos replays: tela de carregamento ---------- */
+function renderLoading(){
+  const L = DATA.loading, el = $("#empty-state");
+  if(!el.querySelector(".ld")){
+    el.innerHTML = `<div class="ld">
+      <img class="ld-chest" src="img/chest-big.webp" alt="">
+      <h2>Analisando seus replays</h2>
+      <p class="ld-sub">Só acontece na primeira vez: o Chest HUD está lendo as partidas que já estão no seu PC.</p>
+      <div class="ld-bar"><i></i></div>
+      <div class="ld-row"><b class="ld-count"></b><span class="ld-eta"></span></div>
+      <p class="ld-note">Pode jogar enquanto isso. Depois, cada partida nova aparece aqui sozinha quando acabar.</p>
+    </div>`;
+    LOAD_T0 = null;
+  }
+  const pct = L.total ? L.done / L.total : 0;
+  el.querySelector(".ld-bar i").style.width = Math.max(2, pct * 100) + "%";
+  el.querySelector(".ld-count").textContent = `${L.done} de ${L.total} partidas · ${Math.round(pct * 100)}%`;
+  // tempo restante pelo ritmo desde que a tela abriu
+  const now = Date.now();
+  if(!LOAD_T0 || L.done < LOAD_T0.done) LOAD_T0 = {t: now, done: L.done};
+  const dd = L.done - LOAD_T0.done, dt = (now - LOAD_T0.t) / 1000;
+  let eta = "calculando o tempo…";
+  if(dd >= 2 && dt > 3){
+    const s = (L.total - L.done) * dt / dd;
+    eta = s < 60 ? "falta menos de 1 minuto" : `faltam uns ${Math.round(s / 60)} min`;
+  }
+  el.querySelector(".ld-eta").textContent = eta;
 }
 
 /* ---------- sem partidas: tutorial dos replays ---------- */
@@ -819,9 +856,7 @@ window.addEventListener("keydown", e => {
 window.addEventListener("gamepadconnected", () => { gpOn = true; $("#gp-hint").classList.add("on"); });
 requestAnimationFrame(gpLoop);
 
-if("Notification" in window && Notification.permission === "default"){
-  try{ Notification.requestPermission(); }catch(e){}
-}
+// (a permissão de notificação só é pedida quando a pessoa clica numa aba, nunca ao abrir o app)
 
 MAP_IMG = new Image();
 MAP_IMG.onload = () => { if(PAGE === "map") renderMap(); };

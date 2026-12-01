@@ -323,6 +323,8 @@ class Handler(BaseHTTPRequestHandler):
             with _lock:
                 payload = core.build_payload(_matches, _status["text"], _demos_dir)
                 payload["rev"] = _rev["n"]
+            prog = _watcher.progress
+            payload["loading"] = dict(prog) if prog else None   # 1ª leitura da pasta em andamento
             # estado da pasta de replays (a tela de tutorial usa isso quando ainda não há partidas)
             try:
                 d = core.Path(_demos_dir)

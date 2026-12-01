@@ -196,6 +196,9 @@ class Watcher(threading.Thread):
         self._stop = threading.Event()
         self._last_size = {}
         self._deferred = {}
+        # progresso da 1ª leitura da pasta (None quando não está carregando o histórico)
+        # {"done": n, "total": n, "fresh": True se o app nunca tinha lido nenhum replay}
+        self.progress = None
 
     def stop(self):
         self._stop.set()
@@ -229,7 +232,15 @@ class Watcher(threading.Thread):
         now = time.time()
         pending = [p for p in files if self.file_key(p) not in self.processed]
         if first and pending:
+            self.progress = {"done": 0, "total": len(pending), "fresh": not self.processed}
             self.on_status(f"carregando historico ({len(pending)} replays)...")
+        try:
+            self._scan_pending(pending, first, now)
+        finally:
+            self.progress = None
+        self.on_status("")
+
+    def _scan_pending(self, pending, first, now):
         for idx, p in enumerate(pending):
             if self._stop.is_set():
                 return
@@ -257,8 +268,9 @@ class Watcher(threading.Thread):
                 self.on_match(key, None, not first)
             # erro transitorio: nao marca; tenta de novo no proximo poll
             if first and pending:
+                if self.progress:
+                    self.progress["done"] = idx + 1
                 self.on_status(f"carregando historico ({idx + 1}/{len(pending)})...")
-        self.on_status("")
 
 
 # ----------------------------------------------------------------------- #
