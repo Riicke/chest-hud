@@ -687,7 +687,16 @@ function evRow(label, p, sub, img, hl){
 }
 
 /* ---------- Ranking online ---------- */
-const RK = {mode: "all", period: "30d", res: null, key: "", t: 0, busy: false};
+const RK = {mode: "all", period: "30d", res: null, key: "", t: 0, busy: false, sort: "avg", q: ""};
+// colunas do Top 100 (todas ordenáveis; o # continua sendo a posição no ranking de baús)
+const RK_COLS = [
+  {k: "avg",   label: "Média de baús",     sub: "por partida"},
+  {k: "best",  label: "Recorde de baús",   sub: "numa partida"},
+  {k: "kpm",   label: "Abates",            sub: "por partida"},
+  {k: "bestk", label: "Recorde de abates", sub: "numa partida"},
+  {k: "n",     label: "Partidas",          sub: "jogadas"},
+  {k: "wins",  label: "Vitórias",          sub: "1º lugar"},
+];
 const RK_MODES = ["all", "solo", "duo", "trio", "squad"];
 const RK_MODE_NAME = {all: t("todos os modos"), solo: t("solo"), duo: t("dupla"), trio: t("trio"), squad: t("quarteto")};
 const fmt1 = v => (Math.round(v*10)/10).toLocaleString(LOC, {minimumFractionDigits: 1, maximumFractionDigits: 1});
@@ -713,6 +722,42 @@ function rkSet(kind, v){
 function rkCycle(dir){ rkSet("mode", RK_MODES[(RK_MODES.indexOf(RK.mode) + dir + RK_MODES.length) % RK_MODES.length]); }
 document.querySelectorAll("#rk-mode .seg-btn").forEach(b => b.addEventListener("click", () => rkSet("mode", b.dataset.v)));
 document.querySelectorAll("#rk-period .seg-btn").forEach(b => b.addEventListener("click", () => rkSet("period", b.dataset.v)));
+function rkSort(k){
+  RK.sort = k;
+  document.querySelectorAll("#rk-sort .rk-chip").forEach(b => b.classList.toggle("on", b.dataset.k === k));
+  rkTable();
+}
+document.querySelectorAll("#rk-sort .rk-chip").forEach(b => b.addEventListener("click", () => rkSort(b.dataset.k)));
+$("#rk-search").addEventListener("input", e => { RK.q = e.target.value.trim().toLowerCase(); rkTable(); });
+const fmtK = v => v == null ? "–" : fmt1(v);   // abates: "–" pra quem ainda não mandou (app antigo)
+
+// só a tabela (a busca redesenha só ela, sem perder o foco do campo)
+function rkTable(){
+  const fresh = RK.key === RK.mode + "|" + RK.period;
+  const R = fresh ? RK.res : null, rk = R && R.ranking, me = rk && rk.me;
+  const where = `${RK.mode === "all" ? "" : t(" em {0}", RK_MODE_NAME[RK.mode])}${RK.period === "30d" ? t(" nos últimos 30 dias") : ""}`;
+  const all = (rk && rk.rows) || [];
+  $("#rk-upd").textContent = rk ? t("atualiza a cada minuto") : "";
+  let body;
+  if(R && R.error && !rk) body = `<p class="sub">${t("Não deu para carregar o ranking agora ({0}). Tenta de novo em instantes.", esc(R.error))}</p>`;
+  else if(!rk) body = `<p class="sub">${t("Carregando…")}</p>`;
+  else if(!all.length) body = `<p class="sub">${t("Ninguém tem {0} partidas{1} ainda. Seja o primeiro!", rk.min, where)}</p>`;
+  else {
+    const k = RK.sort;
+    const rows = all.filter(r => !RK.q || r.name.toLowerCase().includes(RK.q))
+      .sort((a, b) => k === "avg" ? a.rank - b.rank : ((b[k] ?? -1) - (a[k] ?? -1)) || a.rank - b.rank);
+    const cell = (r, c) => c.k === "avg" ? `<span class="rk-avg">${fmt1(r.avg)}</span>`
+      : c.k === "kpm" ? fmtK(r.kpm) : (r[c.k] ?? "–") || (c.k === "wins" ? "–" : 0);
+    body = rows.length ? `<div class="hist rk-list"><table><thead><tr><th class="c">#</th><th>${t("Jogador")}</th>
+      ${RK_COLS.map(c => `<th class="c sortable ${c.k === k ? "on" : ""}" data-k="${c.k}" title="${t("Ordenar por esta coluna")}">${t(c.label)}<small>${t(c.sub)}</small></th>`).join("")}</tr></thead><tbody>
+    ${rows.map(r => `<tr class="${me && me.id === r.id ? "sel" : ""}"><td class="num c ${r.rank <= 3 ? "gold" : ""}">${r.rank}</td>
+      <td><div class="rk-name"><img src="${skinUrl(r.skin, "smallicon")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span>${esc(r.name)}</span>${me && me.id === r.id ? `<em>${t("você")}</em>` : ""}</div></td>
+      ${RK_COLS.map(c => `<td class="num c ${c.k === k ? "on" : ""}">${cell(r, c)}</td>`).join("")}</tr>`).join("")}
+    </tbody></table></div>` : `<p class="sub">${t("Nenhum jogador com “{0}” no Top 100.", esc(RK.q))}</p>`;
+  }
+  $("#rk-table").innerHTML = body;
+  $("#rk-table").querySelectorAll("th.sortable").forEach(th => th.addEventListener("click", () => rkSort(th.dataset.k)));
+}
 
 function renderRank(){
   rkFetch(false);
@@ -729,7 +774,7 @@ function renderRank(){
   // estatística com rótulo (deixa claro o que é baú, partida ou vitória)
   const stat = (v, label, cls = "") => `<div class="rk-st ${cls}"><b>${v}</b><span>${label}</span></div>`;
   const statsOf = r => stat(fmt1(r.avg), t("baús / partida"), "gold") + stat(r.best, t("recorde de baús")) +
-    stat(r.n, t("partidas")) + stat(r.wins || 0, t("vitórias"));
+    stat(fmtK(r.kpm), t("abates / partida"), "red") + stat(r.n, t("partidas")) + stat(r.wins || 0, t("vitórias"));
 
   // card "você"
   let you;
@@ -763,25 +808,11 @@ function renderRank(){
       <div class="rk-medal ${medal[r.rank - 1]}">${r.rank}</div>
       <div class="rk-pod-info"><div class="rk-pod-name">${esc(r.name)}</div>
         <div class="rk-pod-avg">${fmt1(r.avg)}<small>${t("baús / partida")}</small></div>
-        <div class="rk-pod-n">${t("{0} partidas · recorde de {1} baús · {2} vitórias", r.n, r.best, r.wins || 0)}</div></div></div>`;
+        <div class="rk-pod-n">${t("recorde de {0} baús · {1} abates / partida", r.best, fmtK(r.kpm))}<br>${t("{0} partidas · {1} vitórias", r.n, r.wins || 0)}</div></div></div>`;
   }).join("");
   $("#rk-top").innerHTML = you + (rows.length ? `<div class="rk-podium">${pod}</div>` : "");
 
-  // tabela
-  let body;
-  if(R && R.error && !rk) body = `<p class="sub">${t("Não deu para carregar o ranking agora ({0}). Tenta de novo em instantes.", esc(R.error))}</p>`;
-  else if(!rk) body = `<p class="sub">${t("Carregando…")}</p>`;
-  else if(!rows.length) body = `<p class="sub">${t("Ninguém tem {0} partidas{1} ainda. Seja o primeiro!", rk.min, where)}</p>`;
-  else body = `<div class="hist rk-list"><table><thead><tr><th class="c">#</th><th>${t("Jogador")}</th>
-      <th class="c">${t("Média de baús")}<small>${t("por partida")}</small></th>
-      <th class="c">${t("Recorde de baús")}<small>${t("numa partida")}</small></th>
-      <th class="c">${t("Partidas")}<small>${t("jogadas")}</small></th>
-      <th class="c">${t("Vitórias")}<small>${t("1º lugar")}</small></th></tr></thead><tbody>
-    ${rows.map(r => `<tr class="${me && me.id === r.id ? "sel" : ""}"><td class="num c ${r.rank <= 3 ? "gold" : ""}">${r.rank}</td>
-      <td><div class="rk-name"><img src="${skinUrl(r.skin, "smallicon")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span>${esc(r.name)}</span>${me && me.id === r.id ? `<em>${t("você")}</em>` : ""}</div></td>
-      <td class="num c"><span class="rk-avg">${fmt1(r.avg)}</span></td><td class="num c">${r.best}</td><td class="num c">${r.n}</td><td class="num c">${r.wins || "–"}</td></tr>`).join("")}
-    </tbody></table></div>`;
-  $("#rk-table").innerHTML = `<h3>Top 100 <span class="h3-sub">${rk ? t("atualiza a cada minuto") : ""}</span></h3>${body}`;
+  rkTable();
 
   // participar
   $("#rk-opt").innerHTML = `<label class="rk-switch"><input type="checkbox" id="rk-on" ${off ? "" : "checked"}><i></i>

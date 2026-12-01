@@ -13,7 +13,7 @@ const PT = {
     O Chest HUD guarda o resultado de cada partida, então pode apagar replays antigos sem perder nada.`,
   EV_SRC: `Chances oficiais da Epic (partida normal) · datas e tesouros: fortnite.gg/treasure-hunt · horários no seu fuso.
     Conta todo baú que o replay registrou (abertos e quebrados); se quebrar baú não valer pro evento, a chance real é um pouco menor.`,
-  RK_PRIVACY: `Envia para o ranking o seu <b>nick</b>, a <b>skin</b> e, de cada partida, o horário, a duração, o modo, a colocação e quando você abriu cada baú.
+  RK_PRIVACY: `Envia para o ranking o seu <b>nick</b>, a <b>skin</b> e, de cada partida, o horário, a duração, o modo, a colocação, os abates e quando você abriu cada baú.
     Nada além disso — o ID da sua conta Epic não sai do PC. Desligando, suas partidas são apagadas do ranking.`,
 };
 
@@ -23,7 +23,7 @@ const EN = {
     Chest HUD saves the result of every match, so you can delete old replays without losing anything.`,
   EV_SRC: `Official Epic odds (regular match) · dates and treasures: fortnite.gg/treasure-hunt · times in your time zone.
     Counts every chest the replay recorded (opened and broken); if breaking a chest doesn't count for the event, the real odds are a bit lower.`,
-  RK_PRIVACY: `Sends your <b>nickname</b>, your <b>skin</b> and, for each match, the time, length, mode, placement and when you opened each chest.
+  RK_PRIVACY: `Sends your <b>nickname</b>, your <b>skin</b> and, for each match, the time, length, mode, placement, kills and when you opened each chest.
     Nothing else — your Epic account ID never leaves your PC. Turning it off deletes your matches from the ranking.`,
 
   // ---- página (index.html)
@@ -160,6 +160,10 @@ const EN = {
   "{0} partidas · recorde de {1} baús · {2} vitórias": "{0} matches · best {1} chests · {2} wins",
   "Média de baús": "Avg chests", "por partida": "per match", "Recorde de baús": "Most chests", "numa partida": "in one match",
   "jogadas": "played", "1º lugar": "#1 finishes", "você": "you",
+  "Abates": "Kills", "Recorde de abates": "Most kills", "abates / partida": "kills / match",
+  "recorde de {0} baús · {1} abates / partida": "best {0} chests · {1} kills / match", "{0} partidas · {1} vitórias": "{0} matches · {1} wins",
+  "Ordenar por esta coluna": "Sort by this column", "Nenhum jogador com “{0}” no Top 100.": "No player matching “{0}” in the Top 100.",
+  "Buscar jogador": "Search player", "Ordenar por": "Sort by",
   "Sair do ranking? Suas partidas serão apagadas do ranking online.": "Leave the ranking? Your matches will be deleted from the online ranking.",
   "Não deu para sair do ranking agora: {0}": "Couldn't leave the ranking right now: {0}",
 
@@ -204,6 +208,7 @@ function translatePage(){
     if(k && EN[k] != null) n.nodeValue = n.nodeValue.replace(k, EN[k]);
   }
   document.querySelectorAll("[title]").forEach(el => { const k = el.title; if(EN[k] != null) el.title = EN[k]; });
+  document.querySelectorAll("[placeholder]").forEach(el => { const k = el.placeholder; if(EN[k] != null) el.placeholder = EN[k]; });
 }
 
 translatePage();   // os <script> ficam no fim do <body>: a página já existe aqui

@@ -3,7 +3,7 @@
 ranking.py - ranking online de média de baús por partida.
 
 O que sai do PC (só se "Participar do ranking" estiver ligado, o padrão):
-  nick, skin, e de cada partida: horário, duração, modo, colocação e o horário de cada baú.
+  nick, skin, e de cada partida: horário, duração, modo, colocação, abates e o horário de cada baú.
 O ID da conta Epic nunca é enviado: vai só um hash dele (pid), que não dá pra reverter.
 
 "Primeiro a chegar fica com a conta": esta instalação cria uma chave secreta (DATA_DIR/ranking.json)
@@ -34,6 +34,9 @@ _state = core.load_json(STATE_FILE, {})
 _state.setdefault("key", secrets.token_urlsafe(32))
 _state.setdefault("enabled", True)
 _state.setdefault("sent", [])          # "pid|sessionId" já aceitos (ou recusados de vez) pelo servidor
+# v2 manda os abates: reenvia tudo uma vez (o servidor só completa os abates das partidas que já tem)
+if _state.get("v", 1) < 2:
+    _state["sent"], _state["v"] = [], 2
 _sent = set(_state["sent"])
 status = {"state": "idle", "pending": 0, "error": None, "blocked": []}
 _get_matches = None
@@ -110,6 +113,7 @@ def _pending():
             "mode": mode_of(m.get("playlist")),
             "playlist": m.get("playlist"),
             "placement": m.get("placement"),
+            "kills": m.get("kills") if m.get("kills") is not None else m.get("eliminations"),
             "times": [round(c.get("timeSeconds", 0), 1)
                       for c in sorted(m.get("chests", []), key=lambda c: c.get("timeSeconds", 0))],
         })

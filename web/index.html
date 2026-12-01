@@ -136,7 +136,21 @@
         </div>
       </div>
       <div class="rk-top" id="rk-top"></div>
-      <div class="panel" id="rk-table"></div>
+      <div class="panel rk-table-panel">
+        <div class="rk-tools">
+          <h3>Top 100 <span class="h3-sub" id="rk-upd"></span></h3>
+          <input class="rk-search" id="rk-search" type="search" placeholder="Buscar jogador" autocomplete="off" spellcheck="false">
+          <div class="rk-sort" id="rk-sort">
+            <span>Ordenar por</span>
+            <button class="rk-chip on" data-k="avg">Média de baús</button>
+            <button class="rk-chip" data-k="best">Recorde de baús</button>
+            <button class="rk-chip" data-k="kpm">Abates</button>
+            <button class="rk-chip" data-k="n">Partidas</button>
+            <button class="rk-chip" data-k="wins">Vitórias</button>
+          </div>
+        </div>
+        <div id="rk-table"></div>
+      </div>
       <div class="panel rk-opt" id="rk-opt"></div>
     </div>
   </section>

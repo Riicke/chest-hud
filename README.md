@@ -13,7 +13,8 @@ de loot e a sua evolução partida a partida.
 - **Carreira**: totais, médias, vitórias, K/D e o armário com as skins que você usou.
 - **Ranking**: ranking online de **média de baús por partida** entre todos os jogadores do Chest HUD,
   por modo (solo, dupla, trio, quarteto) e período (30 dias ou geral). Você entra sozinho, pelo nick
-  do jogo, depois de 10 partidas.
+  do jogo, depois de 10 partidas. O Top 100 mostra também abates por partida e dá para buscar
+  jogador e ordenar por qualquer coluna.
 - **Tesouro**: chances reais do evento Caça ao Tesouro com base nos baús que você abriu.
 - Funciona com **controle** (LB/RB abas, LT/RT partidas, A ação, B minimizar, Y fechar). As dicas
   de controle somem quando você usa mouse ou teclado, igual no jogo.
@@ -23,7 +24,7 @@ de loot e a sua evolução partida a partida.
 O app só lê os arquivos de replay e o log do Fortnite. Não mexe nos arquivos do jogo e não pede login.
 Da internet ele baixa as imagens das skins ([fortnite-api.com](https://fortnite-api.com)) e o mapa
 ([fortnite.gg](https://fortnite.gg)). Para o **ranking**, envia o seu nick, a skin e, de cada partida,
-horário, duração, modo, colocação e o momento de cada baú — nada além disso. O ID da conta Epic não
+horário, duração, modo, colocação, abates e o momento de cada baú — nada além disso. O ID da conta Epic não
 sai do PC (vai só um código derivado dele). Dá para sair do ranking na própria aba, e suas partidas
 são apagadas de lá.
 
