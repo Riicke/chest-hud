@@ -156,6 +156,10 @@ const EN = {
   "Ninguém tem {0} partidas{1} ainda. Seja o primeiro!": "Nobody has {0} matches{1} yet. Be the first!",
   "Média": "Average", "Recorde": "Best", "atualiza a cada minuto": "updates every minute",
   "Participar do ranking": "Join the ranking",
+  "recorde de baús": "most chests", "partidas": "matches", "vitórias": "wins", "{0}º lugar vago": "#{0} spot open",
+  "{0} partidas · recorde de {1} baús · {2} vitórias": "{0} matches · best {1} chests · {2} wins",
+  "Média de baús": "Avg chests", "por partida": "per match", "Recorde de baús": "Most chests", "numa partida": "in one match",
+  "jogadas": "played", "1º lugar": "#1 finishes", "você": "you",
   "Sair do ranking? Suas partidas serão apagadas do ranking online.": "Leave the ranking? Your matches will be deleted from the online ranking.",
   "Não deu para sair do ranking agora: {0}": "Couldn't leave the ranking right now: {0}",
 

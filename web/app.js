@@ -726,23 +726,28 @@ function renderRank(){
         RK.period === "30d" ? t("últimos 30 dias") : t("desde o início"), rk.min, rk.total)
     : t("Média de baús por partida");
 
+  // estatística com rótulo (deixa claro o que é baú, partida ou vitória)
+  const stat = (v, label, cls = "") => `<div class="rk-st ${cls}"><b>${v}</b><span>${label}</span></div>`;
+  const statsOf = r => stat(fmt1(r.avg), t("baús / partida"), "gold") + stat(r.best, t("recorde de baús")) +
+    stat(r.n, t("partidas")) + stat(r.wins || 0, t("vitórias"));
+
   // card "você"
   let you;
   if(off){
-    you = `<div class="rk-you off"><div class="rk-you-l">${t("VOCÊ")}</div><b>${t("Fora do ranking")}</b>
-      <span>${t('Ligue "Participar do ranking" lá embaixo para aparecer.')}</span>`;
+    you = `<div class="rk-you off"><div class="rk-you-l">${t("VOCÊ")}</div><b class="rk-you-msg">${t("Fora do ranking")}</b>
+      <span class="rk-you-sub">${t('Ligue "Participar do ranking" lá embaixo para aparecer.')}</span>`;
   } else if(!rk){
-    you = `<div class="rk-you"><div class="rk-you-l">${t("VOCÊ")}</div><b class="rk-wait">${R && R.error ? t("Sem conexão") : t("Carregando…")}</b>`;
+    you = `<div class="rk-you"><div class="rk-you-l">${t("VOCÊ")}</div><b class="rk-you-msg rk-wait">${R && R.error ? t("Sem conexão") : t("Carregando…")}</b>`;
   } else if(me && me.rank){
     you = `<div class="rk-you"><div class="rk-you-l">${t("SUA POSIÇÃO")}</div>
       <div class="rk-you-pos"><small>#</small>${me.rank}<em>${t("de {0}", rk.total)}</em></div>
-      <span>${t("<b>{0}</b> baús por partida · {1} partidas · recorde {2}", fmt1(me.avg), me.n, me.best)}</span>`;
+      <div class="rk-stats">${statsOf(me)}</div>`;
   } else {
     const n = (me && me.n) || 0, need = rk.min;
     you = `<div class="rk-you"><div class="rk-you-l">${t("VOCÊ")}</div>
-      <b>${n ? t(need - n > 1 ? "Faltam {0} partidas" : "Falta {0} partida", need - n) : t("Ainda sem partidas aqui")}</b>
+      <b class="rk-you-msg">${n ? t(need - n > 1 ? "Faltam {0} partidas" : "Falta {0} partida", need - n) : t("Ainda sem partidas aqui")}</b>
       <div class="xp-bar"><i style="width:${Math.min(100, n / need * 100)}%"></i></div>
-      <span>${t("{0} de {1} partidas{2} para entrar no ranking", n, need, where)}</span>`;
+      <span class="rk-you-sub">${t("{0} de {1} partidas{2} para entrar no ranking", n, need, where)}</span>`;
   }
   if(!off && st.state === "syncing") you += `<p class="rk-sync">${t("Enviando suas partidas…")}${st.pending ? " " + t("faltam {0}", st.pending) : ""}</p>`;
   you += `</div>`;
@@ -750,15 +755,15 @@ function renderRank(){
   // pódio (2º, 1º, 3º)
   const rows = (rk && rk.rows) || [];
   const medal = ["ouro", "prata", "bronze"];
-  const pod = [1, 0, 2].map(i => rows[i]).map(r => {
-    if(!r) return `<div class="rk-pod empty"></div>`;
+  const pod = [1, 0, 2].map(i => [i + 1, rows[i]]).map(([pos, r]) => {
+    if(!r) return `<div class="rk-pod vacant p${pos}"><div class="rk-medal ${medal[pos - 1]}">${pos}</div><span>${t("{0}º lugar vago", pos)}</span></div>`;
     const info = rkInfo(r.skin), [c1, c2] = skinColors(info);
     return `<div class="rk-pod p${r.rank} ${me && me.id === r.id ? "me" : ""}" style="--c1:${c1};--c2:${c2}">
-      <img src="${skinUrl(r.skin)}" alt="" onerror="this.style.visibility='hidden'">
+      <div class="rk-pod-art"><img src="${skinUrl(r.skin)}" alt="" onerror="this.style.visibility='hidden'"></div>
       <div class="rk-medal ${medal[r.rank - 1]}">${r.rank}</div>
-      <div class="rk-pod-band"><div class="rk-pod-name">${esc(r.name)}</div>
+      <div class="rk-pod-info"><div class="rk-pod-name">${esc(r.name)}</div>
         <div class="rk-pod-avg">${fmt1(r.avg)}<small>${t("baús / partida")}</small></div>
-        <div class="rk-pod-n">${t("{0} partidas · recorde {1}", r.n, r.best)}</div></div></div>`;
+        <div class="rk-pod-n">${t("{0} partidas · recorde de {1} baús · {2} vitórias", r.n, r.best, r.wins || 0)}</div></div></div>`;
   }).join("");
   $("#rk-top").innerHTML = you + (rows.length ? `<div class="rk-podium">${pod}</div>` : "");
 
@@ -767,10 +772,14 @@ function renderRank(){
   if(R && R.error && !rk) body = `<p class="sub">${t("Não deu para carregar o ranking agora ({0}). Tenta de novo em instantes.", esc(R.error))}</p>`;
   else if(!rk) body = `<p class="sub">${t("Carregando…")}</p>`;
   else if(!rows.length) body = `<p class="sub">${t("Ninguém tem {0} partidas{1} ainda. Seja o primeiro!", rk.min, where)}</p>`;
-  else body = `<div class="hist rk-list"><table><thead><tr><th>#</th><th>${t("Jogador")}</th><th>${t("Média")}</th><th>${t("Partidas")}</th><th>${t("Recorde")}</th><th>${t("Vitórias")}</th></tr></thead><tbody>
-    ${rows.map(r => `<tr class="${me && me.id === r.id ? "sel" : ""}"><td class="num ${r.rank <= 3 ? "gold" : ""}">${r.rank}</td>
-      <td class="h-skin rk-name"><img src="${skinUrl(r.skin, "smallicon")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">${esc(r.name)}</td>
-      <td class="num gold">${fmt1(r.avg)}</td><td class="num">${r.n}</td><td class="num">${r.best}</td><td class="num">${r.wins || "–"}</td></tr>`).join("")}
+  else body = `<div class="hist rk-list"><table><thead><tr><th class="c">#</th><th>${t("Jogador")}</th>
+      <th class="c">${t("Média de baús")}<small>${t("por partida")}</small></th>
+      <th class="c">${t("Recorde de baús")}<small>${t("numa partida")}</small></th>
+      <th class="c">${t("Partidas")}<small>${t("jogadas")}</small></th>
+      <th class="c">${t("Vitórias")}<small>${t("1º lugar")}</small></th></tr></thead><tbody>
+    ${rows.map(r => `<tr class="${me && me.id === r.id ? "sel" : ""}"><td class="num c ${r.rank <= 3 ? "gold" : ""}">${r.rank}</td>
+      <td><div class="rk-name"><img src="${skinUrl(r.skin, "smallicon")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><span>${esc(r.name)}</span>${me && me.id === r.id ? `<em>${t("você")}</em>` : ""}</div></td>
+      <td class="num c"><span class="rk-avg">${fmt1(r.avg)}</span></td><td class="num c">${r.best}</td><td class="num c">${r.n}</td><td class="num c">${r.wins || "–"}</td></tr>`).join("")}
     </tbody></table></div>`;
   $("#rk-table").innerHTML = `<h3>Top 100 <span class="h3-sub">${rk ? t("atualiza a cada minuto") : ""}</span></h3>${body}`;
 
