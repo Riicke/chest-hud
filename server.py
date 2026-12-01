@@ -16,6 +16,7 @@ from urllib.parse import urlparse
 
 import core
 import skins
+import updater
 
 WEB_DIR = core.APP_DIR / "web"
 PORT = 8787
@@ -325,6 +326,8 @@ class Handler(BaseHTTPRequestHandler):
                 payload["rev"] = _rev["n"]
             prog = _watcher.progress
             payload["loading"] = dict(prog) if prog else None   # 1ª leitura da pasta em andamento
+            payload["version"] = updater.state["current"]
+            payload["update"] = updater.public_state()
             # estado da pasta de replays (a tela de tutorial usa isso quando ainda não há partidas)
             try:
                 d = core.Path(_demos_dir)
@@ -367,6 +370,10 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(raw.decode("utf-8") or "{}")
         except Exception:
             data = {}
+        if path == "/api/update":
+            ok = updater.apply()
+            self._send(200, json.dumps({"ok": ok, "update": updater.public_state()}))
+            return
         if path == "/api/window":
             self._send(200, json.dumps(control_window(data.get("action", ""))))
             return
@@ -409,6 +416,7 @@ def open_app_window(url):
 def main(open_browser=True):
     skins.start()
     _watcher.start()
+    updater.start()          # versão instalada: atualiza sozinho pelo GitHub Releases
     threading.Thread(target=_upgrade_history, daemon=True, name="upgrade").start()
     httpd = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     url = f"http://localhost:{PORT}/"

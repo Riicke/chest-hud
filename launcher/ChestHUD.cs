@@ -14,8 +14,11 @@ static class ChestHUD
     const string Url = "http://localhost:8787/";
 
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
+        // --no-window: usado pelo instalador depois de uma atualização automática;
+        // liga o servidor sem abrir outra janela (a janela que já estava aberta se recarrega sozinha)
+        bool noWindow = Array.IndexOf(args, "--no-window") >= 0;
         string dir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
         if (!File.Exists(Path.Combine(dir, "server.py"))) dir = DevDir;
         string server = Path.Combine(dir, "server.py");
@@ -27,11 +30,11 @@ static class ChestHUD
         }
         if (ServerUp())
         {
-            OpenWindow();   // servidor já está no ar: só abre a janela
+            if (!noWindow) OpenWindow();   // servidor já está no ar: só abre a janela
             return;
         }
         // server.py abre a janela sozinho quando sobe
-        var psi = new ProcessStartInfo(FindPythonW(dir), "\"" + server + "\"")
+        var psi = new ProcessStartInfo(FindPythonW(dir), "\"" + server + "\"" + (noWindow ? " --no-browser" : ""))
         {
             WorkingDirectory = dir,
             UseShellExecute = false,

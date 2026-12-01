@@ -50,6 +50,8 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\Chest HUD.exe"; WorkingDir: 
 
 [Run]
 Filename: "{app}\Chest HUD.exe"; Description: "Abrir o Chest HUD"; Flags: postinstall nowait skipifsilent
+; atualização automática (o app roda este instalador com /VERYSILENT /UPDATE=1): reabre o servidor sem abrir outra janela
+Filename: "{app}\Chest HUD.exe"; Parameters: "--no-window"; Flags: nowait; Check: IsAutoUpdate
 
 [UninstallRun]
 ; fecha o servidor (pythonw) e o parser que estejam rodando de dentro da pasta instalada
@@ -60,6 +62,12 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -Command ""Get-CimInstance W
 Type: filesandordirs; Name: "{app}"
 
 [Code]
+// instalado pela atualização automática do próprio app?
+function IsAutoUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
 // Página logo no começo explicando o aviso azul do Windows (SmartScreen),
 // pra ninguém achar que é vírus.
 procedure OpenRepo(Sender: TObject);

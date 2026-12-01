@@ -43,6 +43,7 @@ async function load(){
     const d = await res.json();
     const sig = d.status + "|" + d.matches.length + "|" + d.replayCount + "|" + d.demosExists + "|" + d.demosDir + "|" + (d.matches.at(-1)?.id||"") + "|" + d.skinVersion + "|" + Object.keys(d.skinInfo||{}).length + "|" + d.rev + "|" + JSON.stringify(d.loading);
     DATA = d;
+    if(handleUpdate(d)) return;
     renderStatus();
     if(sig !== SIG){ SIG = sig; render(); }
     // partida nova = volta pra última, notifica e foca. Nunca durante a 1ª leitura do histórico
@@ -51,8 +52,47 @@ async function load(){
     if(LOADED_ONCE && newLast && newLast !== LAST_ID && !d.loading && !WAS_LOADING){ onNewMatch(d.matches.at(-1)); }
     LAST_ID = newLast; WAS_LOADING = !!d.loading; LOADED_ONCE = true;
     if(!MAP){ fetch("/api/map").then(r=>r.json()).then(mm=>{ MAP=mm; if(PAGE==="map") renderMap(); }).catch(()=>{}); }
-  }catch(e){ /* servidor reiniciando */ }
+  }catch(e){
+    // servidor fora do ar: se era uma atualização, é o instalador trocando os arquivos
+    if(UPDATING) showUpdOverlay({state: "restarting", current: UPDATING.current, latest: UPDATING.latest});
+  }
 }
+
+/* ---------- atualização automática (GitHub Releases) ---------- */
+let BOOT_VER = null, UPDATING = null;
+function handleUpdate(d){
+  if(BOOT_VER === null) BOOT_VER = d.version || "";
+  else if(d.version && d.version !== BOOT_VER){ location.reload(); return true; }   // voltou na versão nova
+  $(".brand").title = `Chest HUD ${d.version && d.version !== "dev" ? "v" + d.version : "(código-fonte)"}`;
+  const u = d.update || {}, pill = $("#upd-pill");
+  const show = u.state === "available" || u.state === "error";
+  pill.classList.toggle("hidden", !show);
+  pill.classList.toggle("err", u.state === "error");
+  if(u.state === "available") pill.innerHTML = `<span>Nova versão ${esc(u.latest)}</span><b>ATUALIZAR</b>`;
+  if(u.state === "error") pill.innerHTML = `<span>Atualização falhou</span><b>TENTAR DE NOVO</b>`;
+  pill.title = u.state === "error" ? (u.error || "") : `Você está na ${u.current}. Atualiza em segundos e reabre sozinho.`;
+  UPDATING = (u.state === "downloading" || u.state === "installing") ? u : null;
+  showUpdOverlay(UPDATING);
+  return false;
+}
+function showUpdOverlay(u){
+  const ov = $("#upd");
+  ov.classList.toggle("hidden", !u);
+  if(!u) return;
+  const pct = u.state === "downloading" ? (u.progress || 0) : 100;
+  const msg = {downloading: `Baixando… ${pct}%`, installing: "Instalando…", restarting: "Reiniciando o Chest HUD…"}[u.state] || "";
+  ov.innerHTML = `<div class="upd-box">
+    <img src="img/chest-big.webp" alt="">
+    <h2>Atualizando o Chest HUD</h2>
+    <p class="upd-ver">${esc(u.current || "")} <span>→</span> <b>${esc(u.latest || "")}</b></p>
+    <div class="ld-bar"><i style="width:${Math.max(3, pct)}%"></i></div>
+    <p class="upd-msg">${msg}</p>
+    <p class="ld-note">Não feche esta janela — ela volta sozinha em alguns segundos.</p></div>`;
+}
+$("#upd-pill").addEventListener("click", async () => {
+  try{ await fetch("/api/update", {method: "POST"}); }catch(e){}
+  load();
+});
 
 function onNewMatch(m){
   const total = m.chests.length, broken = m.chests.filter(c=>c.broken).length;

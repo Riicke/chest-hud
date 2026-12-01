@@ -11,7 +11,9 @@ if (Test-Path $app) { Remove-Item $app -Recurse -Force }
 New-Item -ItemType Directory -Force $app | Out-Null
 
 # 1) código do app + interface (sem app.py antigo, sem .bat de desenvolvimento)
-"server.py", "core.py", "skins.py" | ForEach-Object { Copy-Item (Join-Path $root $_) $app }
+"server.py", "core.py", "skins.py", "updater.py" | ForEach-Object { Copy-Item (Join-Path $root $_) $app }
+# versão instalada (o atualizador compara com a última release do GitHub)
+Set-Content -Encoding ascii (Join-Path $app "version.txt") $Version
 Copy-Item (Join-Path $root "web") (Join-Path $app "web") -Recurse
 Copy-Item (Join-Path $root "launcher\ChestHUD.ico") $app
 

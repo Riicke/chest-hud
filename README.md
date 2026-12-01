@@ -27,6 +27,10 @@ internet apenas imagens das skins ([fortnite-api.com](https://fortnite-api.com))
 3. No fim, o Chest HUD abre sozinho. Deixe ele aberto enquanto joga.
 
 Não precisa instalar Python nem .NET: vai tudo dentro do instalador (~40 MB).
+
+**Atualizações são automáticas** (a partir da 1.0.1): ao abrir, o Chest HUD confere a última
+versão aqui no GitHub e, se tiver uma nova, baixa e instala sozinho em poucos segundos. Com o
+app aberto, ele confere de novo a cada 6 horas e mostra o botão **ATUALIZAR** no topo.
 Requer Windows 10/11 64 bits e Chrome ou Edge (o Edge já vem no Windows).
 
 ### "O Windows protegeu o computador" — é vírus?
@@ -55,6 +59,7 @@ as últimas 100).
 | `server.py` | Servidor local (porta 8787): vigia a pasta de replays, serve `web/` e a API `/api/data`. |
 | `core.py` | Leitura dos replays (via parser), histórico, estatísticas, traduções. |
 | `skins.py` | Descobre a skin de cada jogador pelo log do Fortnite e baixa as imagens. |
+| `updater.py` | Atualização automática pelas Releases do GitHub. |
 | `web/` | A interface (HTML/CSS/JS puro). |
 | `parser/ChestJson/` | Programa C# (.NET 8) que lê um replay e devolve o JSON da partida. |
 | `third_party/chest-tracker/` | Motor de leitura de replays do [chest-tracker](https://github.com/thedackss/chest-tracker) (MIT), com os ajustes do Chest HUD (KDA, skins, colegas). |
@@ -78,6 +83,16 @@ powershell -ExecutionPolicy Bypass -File installer\make.ps1 -Version 1.0.0
 ```
 
 Abra `http://127.0.0.1:8787/?tutorial` para ver a tela de tutorial mesmo tendo partidas.
+
+**Publicar uma atualização** (os apps instalados pegam sozinhos): gere o instalador com a versão
+nova e crie uma release com a tag `vX.Y.Z` e o arquivo `ChestHUD_Setup_X.Y.Z.exe` anexado.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File installer\make.ps1 -Version 1.0.2
+gh release create v1.0.2 build\installer\ChestHUD_Setup_1.0.2.exe --title "Chest HUD 1.0.2" --notes "O que mudou"
+```
+
+O atualizador (`updater.py`) só roda na versão instalada; rodando do código-fonte ele fica desligado.
 
 ## Créditos e licença
 
