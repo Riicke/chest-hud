@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ChestHud</RootNamespace>
+    <AssemblyName>ChestJson</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- motor do chest-tracker (MIT, thedackss) copiado com os ajustes do Chest HUD: ver third_party/chest-tracker -->
+    <ProjectReference Include="..\..\third_party\chest-tracker\src\ChestTracker.Engine\ChestTracker.Engine.csproj" />
+  </ItemGroup>
+</Project>

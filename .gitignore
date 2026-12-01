@@ -1,0 +1,16 @@
+# saída de build / instalador
+build/
+bin/
+obj/
+*.user
+
+# Python
+__pycache__/
+*.pyc
+
+# gerados a partir de fontes do repositório
+installer/art/smartscreen.bmp
+launcher/ChestHUD.ico
+
+# app antigo em Tkinter (substituído pela interface web)
+app.py

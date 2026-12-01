@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<!-- Ilustração do aviso do Windows (SmartScreen) para o instalador e o README.
+     Renderizar: installer\art\render.ps1  (gera smartscreen.png e smartscreen.bmp) -->
+<html lang="pt-BR"><head><meta charset="UTF-8">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{width:940px;height:380px;background:#fff;font-family:"Segoe UI",system-ui,sans-serif;display:flex;align-items:center;gap:22px;padding:14px 18px}
+  .step{flex:1;position:relative}
+  .n{position:absolute;left:-6px;top:-8px;z-index:3;width:42px;height:42px;border-radius:50%;background:#ffcf1a;color:#1a1200;
+     font:900 24px/42px "Segoe UI";text-align:center;box-shadow:0 3px 0 #b88a00}
+  .dlg{background:#1f5aa6;color:#fff;height:300px;padding:30px 26px 18px;position:relative;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+  .dlg h1{font-size:25px;font-weight:300;line-height:1.15;margin-bottom:14px}
+  .dlg p{font-size:13.5px;line-height:1.35;color:#e8f0ff}
+  .dlg .link{display:inline-block;margin-top:12px;font-size:14px;text-decoration:underline;color:#fff;font-weight:600}
+  .dlg .meta{font-size:13.5px;line-height:1.6;margin-top:10px;color:#e8f0ff}
+  .dlg .meta b{color:#fff;font-weight:600}
+  .btns{position:absolute;right:22px;bottom:18px;display:flex;gap:10px}
+  .btn{font-size:13.5px;padding:7px 16px;border:2px solid rgba(255,255,255,.75);color:#fff;background:transparent}
+  .hl{outline:4px solid #ffcf1a;outline-offset:4px;box-shadow:0 0 0 10px rgba(255,207,26,.35)}
+  .arrow{position:absolute;font:900 38px "Segoe UI";color:#ffcf1a;text-shadow:0 2px 0 #b88a00}
+  .cap{margin-top:10px;font-size:17px;font-weight:700;color:#14213d;text-align:center}
+  .mid{font-size:44px;color:#9aa6b8;font-weight:300;margin-top:-30px}
+</style></head><body>
+  <div class="step">
+    <div class="n">1</div>
+    <div class="dlg">
+      <h1>O Windows protegeu o computador</h1>
+      <p>O Microsoft Defender SmartScreen impediu a inicialização de um aplicativo não reconhecido. A execução deste aplicativo pode colocar o computador em risco.</p>
+      <span class="link hl">Mais informações</span>
+      <div class="btns"><span class="btn">Não executar</span></div>
+    </div>
+    <div class="cap">Clique em “Mais informações”</div>
+  </div>
+  <div class="mid">›</div>
+  <div class="step">
+    <div class="n">2</div>
+    <div class="dlg">
+      <h1>O Windows protegeu o computador</h1>
+      <p>O Microsoft Defender SmartScreen impediu a inicialização de um aplicativo não reconhecido.</p>
+      <div class="meta">Aplicativo: <b>ChestHUD_Setup.exe</b><br>Editor: <b>Editor desconhecido</b></div>
+      <div class="btns"><span class="btn hl">Executar assim mesmo</span><span class="btn">Não executar</span></div>
+    </div>
+    <div class="cap">Clique em “Executar assim mesmo”</div>
+  </div>
+</body></html>

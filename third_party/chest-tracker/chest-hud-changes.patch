@@ -1,0 +1,455 @@
+﻿diff --git a/Directory.Build.props b/Directory.Build.props
+index 3e77353..008c907 100644
+--- a/Directory.Build.props
++++ b/Directory.Build.props
+@@ -1,6 +1,6 @@
+ <Project>
+   <PropertyGroup>
+-    <TargetFramework>net10.0</TargetFramework>
++    <TargetFramework>net8.0</TargetFramework>
+     <Nullable>enable</Nullable>
+     <ImplicitUsings>enable</ImplicitUsings>
+     <!-- lib/ is third-party code kept as-is: silence its nullable/unused warnings. -->
+diff --git a/lib/FortniteReplayReader/FortniteReplayReader.cs b/lib/FortniteReplayReader/FortniteReplayReader.cs
+index d65ecd9..deae4ba 100644
+--- a/lib/FortniteReplayReader/FortniteReplayReader.cs
++++ b/lib/FortniteReplayReader/FortniteReplayReader.cs
+@@ -28,7 +28,7 @@ public class ReplayReader : Unreal.Core.ReplayReader<FortniteReplay>
+     public FortniteReplay ReadReplay(string fileName)
+     {
+         var bytes = File.ReadAllBytes(fileName);
+-        using var archive = new Unreal.Core.BinaryReader(bytes);
++        using var archive = new Unreal.Core.BinaryReader((ReadOnlySpan<byte>)bytes);
+ 
+         Builder = new FortniteReplayBuilder();
+         ReadReplay(archive);
+diff --git a/lib/FortniteReplayReader/Models/NetFieldExports/FortPlayerState.cs b/lib/FortniteReplayReader/Models/NetFieldExports/FortPlayerState.cs
+index af88c85..2d3d437 100644
+--- a/lib/FortniteReplayReader/Models/NetFieldExports/FortPlayerState.cs
++++ b/lib/FortniteReplayReader/Models/NetFieldExports/FortPlayerState.cs
+@@ -98,6 +98,10 @@ public class FortPlayerState : INetFieldExportGroup
+     [NetFieldExport("Parts", RepLayoutCmdType.Property)]
+     public ItemDefinition Parts { get; set; }
+ 
++    /// <summary>Outfit chosen in the loadout (AthenaCharacterItemDefinition).</summary>
++    [NetFieldExport("CachedLoadoutCharacterUngated", RepLayoutCmdType.Property)]
++    public ItemDefinition CachedLoadoutCharacterUngated { get; set; }
++
+     [NetFieldExport("WasPartReplicatedFlags", RepLayoutCmdType.Ignore)]
+     public uint? WasPartReplicatedFlags { get; set; }
+ 
+diff --git a/lib/Unreal.Core/NetBitReader.cs b/lib/Unreal.Core/NetBitReader.cs
+index 61cee4a..f17db2b 100644
+--- a/lib/Unreal.Core/NetBitReader.cs
++++ b/lib/Unreal.Core/NetBitReader.cs
+@@ -10,10 +10,10 @@ namespace Unreal.Core;
+ public class NetBitReader : BitReader
+ {
+     public NetBitReader() : base() { }
+-    public NetBitReader(byte[] input) : base(input) { }
+-    public NetBitReader(byte[] input, int bitCount) : base(input, bitCount) { }
+-    public NetBitReader(ReadOnlySpan<byte> input) : base(input.ToArray()) { }
+-    public NetBitReader(ReadOnlySpan<byte> input, int bitCount) : base(input.ToArray(), bitCount) { }
++    public NetBitReader(byte[] input) : base((ReadOnlySpan<byte>)input) { }
++    public NetBitReader(byte[] input, int bitCount) : base((ReadOnlySpan<byte>)input, bitCount) { }
++    public NetBitReader(ReadOnlySpan<byte> input) : base(input) { }
++    public NetBitReader(ReadOnlySpan<byte> input, int bitCount) : base(input, bitCount) { }
+ 
+     public int SerializePropertyInt() => ReadInt32();
+ 
+diff --git a/src/ChestTracker.Engine/Models.cs b/src/ChestTracker.Engine/Models.cs
+index 36cd675..61406a2 100644
+--- a/src/ChestTracker.Engine/Models.cs
++++ b/src/ChestTracker.Engine/Models.cs
+@@ -9,6 +9,9 @@ public sealed class ChestRecord
+     /// <summary>Broken instead of opened (floor or wall under it destroyed, explosion...).</summary>
+     public bool Destroyed { get; set; }
+     public List<string> Items { get; set; } = new();
++    /// <summary>World X/Y (Unreal units) of the chest, when known. Used to place it on the map.</summary>
++    public float? X { get; set; }
++    public float? Y { get; set; }
+ }
+ 
+ public sealed class TreasureFind
+@@ -27,6 +30,25 @@ public sealed class TreasureFind
+     public string DisplayName => TreasureNames.Friendly(Item);
+ }
+ 
++/// <summary>Chest stats for one teammate (same squad as the tracked player), as seen in this replay.</summary>
++public sealed class TeammateStats
++{
++    public string PlayerName { get; set; } = "";
++    public int? Placement { get; set; }
++    /// <summary>Outfit (CID) the teammate wore.</summary>
++    public string? Skin { get; set; }
++    public int Kills { get; set; }
++    public int Deaths { get; set; }
++    public int Knocks { get; set; }
++    /// <summary>Containers this teammate opened/broke (time + kind + destroyed; no loot items).</summary>
++    public List<ChestRecord> Chests { get; set; } = new();
++    public int Treasures { get; set; }
++
++    public int ChestsTotal => Chests.Count;
++    public int QuestChests => Chests.Count(c => !c.Destroyed);
++    public int ChestsBroken => Chests.Count(c => c.Destroyed);
++}
++
+ public sealed class MatchRecord
+ {
+     public string SessionId { get; set; } = "";
+@@ -38,9 +60,17 @@ public sealed class MatchRecord
+     public string? GameVersion { get; set; }
+     public string? PlayerName { get; set; }
+     public string? EpicId { get; set; }
++    /// <summary>Outfit (CID) the player wore.</summary>
++    public string? Skin { get; set; }
+     public int? Placement { get; set; }
+     public int? TotalPlayers { get; set; }
+     public int? Eliminations { get; set; }
++    public int? Kills { get; set; }
++    public int? Deaths { get; set; }
++    public int? Assists { get; set; }
++    public int? Knocks { get; set; }
++    public int? Revives { get; set; }
++    public int? DamageToPlayers { get; set; }
+     public int AnalyzerVersion { get; set; }
+     public bool IsBattleRoyale { get; set; } = true;
+     public List<ChestRecord> Chests { get; set; } = new();
+@@ -49,6 +79,8 @@ public sealed class MatchRecord
+     public List<TreasureFind> TreasureFinds { get; set; } = new();
+     /// <summary>Treasures found by teammates (shared with the team). Never in the player's own totals.</summary>
+     public List<TreasureFind> TeamTreasureFinds { get; set; } = new();
++    /// <summary>Per-teammate chest stats (same squad), as seen in this replay. Never in the player's own totals.</summary>
++    public List<TeammateStats> Teammates { get; set; } = new();
+ 
+     public DateTime When => MatchStartUtc ?? AnalyzedAtUtc;
+ 
+diff --git a/src/ChestTracker.Engine/ReplayAnalyzer.cs b/src/ChestTracker.Engine/ReplayAnalyzer.cs
+index c544a72..a644744 100644
+--- a/src/ChestTracker.Engine/ReplayAnalyzer.cs
++++ b/src/ChestTracker.Engine/ReplayAnalyzer.cs
+@@ -20,7 +20,7 @@ namespace ChestTracker;
+ public sealed class ReplayAnalyzer : FortniteReplayReader.ReplayReader
+ {
+     /// <summary>Stale = state received with the channel itself (searched before it became relevant to the recorder).</summary>
+-    private sealed record SearchEvent(float Time, string ActorKey, string Label, uint? SearcherPawn, bool Destroyed = false, bool Stale = false);
++    private sealed record SearchEvent(float Time, string ActorKey, string Label, uint? SearcherPawn, bool Destroyed = false, bool Stale = false, float? X = null, float? Y = null);
+     private sealed record TossEvent(float Time, string Item);
+     private sealed record EquipEvent(float Time, string Item, uint Pawn);
+     private sealed record PrizeEvent(float Time, string PrizeId, uint? Pawn, string Container);
+@@ -88,6 +88,8 @@ public sealed class ReplayAnalyzer : FortniteReplayReader.ReplayReader
+     private readonly List<SearchEvent> _searches = new();
+     /// <summary>When each channel was opened (a container state received right then is "stale").</summary>
+     private readonly Dictionary<uint, float> _channelOpenAt = new();
++    /// <summary>World X/Y of each channel's actor (chest spawn location), when known.</summary>
++    private readonly Dictionary<uint, (float X, float Y)> _channelLoc = new();
+     /// <summary>Searched state of each open container channel (false again when it is refilled).</summary>
+     private readonly Dictionary<uint, bool> _channelSearched = new();
+     /// <summary>Who made the last recorded search of each container key.</summary>
+@@ -97,6 +99,9 @@ public sealed class ReplayAnalyzer : FortniteReplayReader.ReplayReader
+     /// <summary>Level path or spawn location: the same container keeps the same key all match long.</summary>
+     private static bool StableKey(string key) => !key.StartsWith("guid:", StringComparison.Ordinal) && !key.StartsWith("ch:", StringComparison.Ordinal);
+ 
++    /// <summary>World X/Y of a channel's chest, when known.</summary>
++    private (float? X, float? Y) Loc(uint ch) => _channelLoc.TryGetValue(ch, out var v) ? (v.X, v.Y) : (null, null);
++
+     /// <summary>A chest spawned during the match (not the sand pile left by a buried chest, nor any other prop).</summary>
+     private static bool IsDynamicChest(string label) =>
+         !label.StartsWith("Prop_", StringComparison.OrdinalIgnoreCase) && ChestKinds.IsChest(ChestKinds.Classify(label));
+@@ -109,6 +114,10 @@ public sealed class ReplayAnalyzer : FortniteReplayReader.ReplayReader
+     private readonly HashSet<uint> _equipChannelsSeen = new();
+     private readonly Dictionary<uint, uint> _pawnToPlayerState = new();
+     private readonly Dictionary<uint, int> _playerStateToPlayerId = new();
++    /// <summary>Position track of each pawn over time (for placing chests on the map).</summary>
++    private readonly Dictionary<uint, List<(float T, float X, float Y)>> _pawnTrack = new();
++    private readonly Dictionary<uint, string> _pawnSkin = new();
++    private readonly Dictionary<uint, string> _stateSkin = new();
+ 
+     // Treasure prize handler abilities ("GA_TreasureHandler_*"): class netguid -> name.
+     private readonly Dictionary<uint, string> _treasureHandlerGuids = new();
+@@ -325,6 +334,27 @@ public sealed class ReplayAnalyzer : FortniteReplayReader.ReplayReader
+         return _netGuidCache.TryGetPathName(guid.Value, out var path) ? path : "";
+     }
+ 
++    /// <summary>Outfit (CID) worn by a player: from its pawn, else what the builder recorded.</summary>
++    private string? SkinOf(PlayerData p)
++    {
++        var states = _playerStateToPlayerId.Where(kv => kv.Value == p.Id).Select(kv => kv.Key).ToHashSet();
++        foreach (var ps in states)
++        {
++            if (_stateSkin.TryGetValue(ps, out var ss))
++            {
++                return ss;
++            }
++        }
++        foreach (var kv in _pawnToPlayerState)
++        {
++            if (states.Contains(kv.Value) && _pawnSkin.TryGetValue(kv.Key, out var s))
++            {
++                return s;
++            }
++        }
++        return string.IsNullOrEmpty(p.Cosmetics?.Character) ? null : p.Cosmetics.Character;
++    }
++
+     private static string CleanName(string path)
+     {
+         var name = path[(path.LastIndexOf('/') + 1)..];
+@@ -384,6 +414,10 @@ public sealed class ReplayAnalyzer : FortniteReplayReader.ReplayReader
+         }
+         _channelLabel[channelIndex] = label;
+         _channelOpenAt[channelIndex] = Now;
++        if (channel?.Actor?.Location is { } cloc)
++        {
++            _channelLoc[channelIndex] = ((float)cloc.X, (float)cloc.Y);
++        }
+         _channelSearched.Remove(channelIndex);
+         _lastSearcher.Remove(channelIndex);
+         _equipChannelsSeen.Remove(channelIndex);
+@@ -443,7 +477,8 @@ public sealed class ReplayAnalyzer : FortniteReplayReader.ReplayReader
+                     {
+                         _searched.Add(containerKey);
+                         _lastOpener[containerKey] = openedBy;
+-                        _searches.Add(new SearchEvent(Now, containerKey, containerLabel, openedBy, Stale: stale));
++                        var (ox, oy) = Loc(channelIndex);
++                        _searches.Add(new SearchEvent(Now, containerKey, containerLabel, openedBy, Stale: stale, X: ox, Y: oy));
+                     }
+                     else if (Debug == "1")
+                     {
+@@ -458,7 +493,8 @@ public sealed class ReplayAnalyzer : FortniteReplayReader.ReplayReader
+                     // more if it was refilled since its last opening.
+                     _channelSearched[channelIndex] = true;
+                     _lastOpener[containerKey] = destroyer;
+-                    _searches.Add(new SearchEvent(Now, containerKey, containerLabel, destroyer, Destroyed: true, Stale: stale));
++                    var (dx, dy) = Loc(channelIndex);
++                    _searches.Add(new SearchEvent(Now, containerKey, containerLabel, destroyer, Destroyed: true, Stale: stale, X: dx, Y: dy));
+                 }
+                 break;
+ 
+@@ -470,7 +506,8 @@ public sealed class ReplayAnalyzer : FortniteReplayReader.ReplayReader
+                 var cannonKey = _channelKey.GetValueOrDefault(channelIndex, $"ch:{channelIndex}") + $"#fire{Now:F0}";
+                 if (_searched.Add(cannonKey))
+                 {
+-                    _searches.Add(new SearchEvent(Now, cannonKey, _channelLabel.GetValueOrDefault(channelIndex, "LootCannon"), gunner));
++                    var (cx, cy) = Loc(channelIndex);
++                    _searches.Add(new SearchEvent(Now, cannonKey, _channelLabel.GetValueOrDefault(channelIndex, "LootCannon"), gunner, X: cx, Y: cy));
+                 }
+                 break;
+ 
+@@ -507,11 +544,35 @@ public sealed class ReplayAnalyzer : FortniteReplayReader.ReplayReader
+                 }
+                 break;
+ 
+-            case PlayerPawn pawn when pawn.PlayerState is uint ps && ps != 0:
++            case PlayerPawn pawn:
+                 var pawnId = Channels[channelIndex]?.ActorId;
+                 if (pawnId != null)
+                 {
+-                    _pawnToPlayerState[pawnId.Value] = ps;
++                    if (pawn.PlayerState is uint ps && ps != 0)
++                    {
++                        _pawnToPlayerState[pawnId.Value] = ps;
++                    }
++                    if (pawn.Character != null && !_pawnSkin.ContainsKey(pawnId.Value))
++                    {
++                        var cn = pawn.Character.Name;
++                        if (string.IsNullOrEmpty(cn))
++                        {
++                            cn = CleanName(PathOf(pawn.Character.Value));
++                        }
++                        if (!string.IsNullOrEmpty(cn))
++                        {
++                            _pawnSkin[pawnId.Value] = cn;
++                        }
++                    }
++                    var ploc = pawn.ReplicatedMovement?.Location ?? pawn.Location;
++                    if (ploc != null && (ploc.X != 0 || ploc.Y != 0))
++                    {
++                        if (!_pawnTrack.TryGetValue(pawnId.Value, out var track))
++                        {
++                            _pawnTrack[pawnId.Value] = track = new();
++                        }
++                        track.Add((Now, (float)ploc.X, (float)ploc.Y));
++                    }
+                 }
+                 break;
+ 
+@@ -522,6 +583,18 @@ public sealed class ReplayAnalyzer : FortniteReplayReader.ReplayReader
+                 {
+                     _playerStateToPlayerId[psId.Value] = playerId.Value;
+                 }
++                if (psId != null && state.CachedLoadoutCharacterUngated is { } lc)
++                {
++                    var cn = lc.Name;
++                    if (string.IsNullOrEmpty(cn) && lc.Value is uint lv)
++                    {
++                        cn = CleanName(PathOf(lv));
++                    }
++                    if (!string.IsNullOrEmpty(cn))
++                    {
++                        _stateSkin[psId.Value] = cn;
++                    }
++                }
+                 break;
+         }
+     }
+@@ -596,7 +669,7 @@ public sealed class ReplayAnalyzer : FortniteReplayReader.ReplayReader
+         var interactions = _searches
+             .Where(s => s.SearcherPawn is uint p && targetPawns.Contains(p) && (!s.Stale || StableKey(s.ActorKey)))
+             .OrderBy(s => s.Time)
+-            .Select(s => (s.Time, Kind: ChestKinds.Classify(s.Label), s.Label, s.ActorKey, s.Destroyed))
++            .Select(s => (s.Time, Kind: ChestKinds.Classify(s.Label), s.Label, s.ActorKey, s.Destroyed, s.X, s.Y))
+             .ToList();
+ 
+         var chests = new List<ChestRecord>();
+@@ -621,9 +694,39 @@ public sealed class ReplayAnalyzer : FortniteReplayReader.ReplayReader
+                 Blueprint = search.Label,
+                 Destroyed = search.Destroyed,
+                 Items = items,
++                X = search.X,
++                Y = search.Y,
+             });
+         }
+ 
++        // Posição no mapa de cada baú = posição do jogador-alvo quando ele o abriu (fica ao lado).
++        var targetTrack = targetPawns
++            .SelectMany(p => _pawnTrack.TryGetValue(p, out var l) ? l : Enumerable.Empty<(float T, float X, float Y)>())
++            .OrderBy(e => e.T).ToList();
++        float worstBd = -1;
++        if (targetTrack.Count > 0)
++        {
++            foreach (var ch in chests.Where(c => c.X == null))
++            {
++                var best = targetTrack[0];
++                var bd = MathF.Abs(best.T - ch.TimeSeconds);
++                foreach (var e in targetTrack)
++                {
++                    var d = MathF.Abs(e.T - ch.TimeSeconds);
++                    if (d < bd) { bd = d; best = e; }
++                }
++                worstBd = MathF.Max(worstBd, bd);
++                if (bd <= 8f) { ch.X = best.X; ch.Y = best.Y; }
++            }
++        }
++        if (Environment.GetEnvironmentVariable("CHESTTRACKER_TRACKDBG") == "1")
++        {
++            Console.Error.WriteLine($"TRACKDBG targetPawns={targetPawns.Count} targetTrackPts={targetTrack.Count} " +
++                $"trackT=[{(targetTrack.Count > 0 ? targetTrack[0].T : 0):F0}..{(targetTrack.Count > 0 ? targetTrack[^1].T : 0):F0}] " +
++                $"chestT=[{(chests.Count > 0 ? chests[0].TimeSeconds : 0):F0}..{(chests.Count > 0 ? chests[^1].TimeSeconds : 0):F0}] " +
++                $"filled={chests.Count(c => c.X != null)}/{chests.Count} worstBd={worstBd:F1}");
++        }
++
+         if (Environment.GetEnvironmentVariable("CHESTTRACKER_DEBUG") == "1")
+         {
+             string NameOfPawn(uint pawn) =>
+@@ -703,6 +806,11 @@ public sealed class ReplayAnalyzer : FortniteReplayReader.ReplayReader
+             }
+         }
+         var hasTeam = target?.TeamIndex is int ti && players.Any(p => p.TeamIndex == ti && p.Id != target.Id);
++        // K/D: kills = the player's kill score; deaths = final eliminations in the kill feed (a reboot
++        // brings the player back, so one can die more than once); knocks = downs dealt.
++        var feed = replay.KillFeed ?? new List<KillFeedEntry>();
++        int DeathsOf(int? id) => id == null ? 0 : feed.Count(e => e.PlayerId == id && !e.IsDowned && !e.IsRevived && e.DeathTags != null && e.DeathTags.Any());
++        int KnocksOf(int? id) => id == null ? 0 : feed.Count(e => e.FinisherOrDowner == id && e.IsDowned);
+         var teamFinds = new List<TreasureFind>();
+         foreach (var pz in _prizes.Where(p => p.Pawn is uint pawn && teammatePawns.ContainsKey(pawn)))
+         {
+@@ -808,6 +916,74 @@ public sealed class ReplayAnalyzer : FortniteReplayReader.ReplayReader
+         teamFinds.Sort((a, b) => (a.ObtainedAtSeconds ?? float.MaxValue).CompareTo(b.ObtainedAtSeconds ?? float.MaxValue));
+         finds.Sort((a, b) => (a.ObtainedAtSeconds ?? float.MaxValue).CompareTo(b.ObtainedAtSeconds ?? float.MaxValue));
+ 
++        // --- Per-teammate chest stats (same squad only) ------------------------------------------
++        // Built from the same search events and the same stale/stable rule used for the target, so a
++        // teammate's figures are counted exactly like the player's own. Only what this replay recorded is
++        // visible: a teammate far from the recording player may have a few opens missing.
++        var teammateStats = new List<TeammateStats>();
++        if (teammatePawns.Count > 0 || (target?.TeamIndex is int))
++        {
++            var placementByName = players
++                .Where(p => !string.IsNullOrEmpty(p.PlayerName))
++                .GroupBy(p => p.PlayerName!)
++                .ToDictionary(g => g.Key, g => g.First().Placement);
++
++            var skinByName = players
++                .Where(p => !string.IsNullOrEmpty(p.PlayerName))
++                .GroupBy(p => p.PlayerName!)
++                .ToDictionary(g => g.Key, g => SkinOf(g.First()));
++
++            var grouped = new Dictionary<string, TeammateStats>();
++            TeammateStats Mate(string name) =>
++                grouped.TryGetValue(name, out var ts) ? ts
++                    : grouped[name] = new TeammateStats { PlayerName = name, Placement = placementByName.GetValueOrDefault(name), Skin = skinByName.GetValueOrDefault(name) };
++
++            foreach (var s in _searches
++                .Where(s => s.SearcherPawn is uint p && teammatePawns.ContainsKey(p) && (!s.Stale || StableKey(s.ActorKey)))
++                .OrderBy(s => s.Time))
++            {
++                var kind = ChestKinds.Classify(s.Label);
++                if (!ChestKinds.IsChest(kind))
++                {
++                    continue;
++                }
++                Mate(teammatePawns[s.SearcherPawn!.Value]).Chests.Add(new ChestRecord
++                {
++                    TimeSeconds = MathF.Round(s.Time, 1),
++                    Kind = kind,
++                    Blueprint = s.Label,
++                    Destroyed = s.Destroyed,
++                });
++            }
++
++            foreach (var tf in teamFinds.Where(t => !string.IsNullOrEmpty(t.Teammate)))
++            {
++                Mate(tf.Teammate!).Treasures++;
++            }
++
++            // Include squadmates with zero recorded chests, so the whole squad is shown.
++            if (target?.TeamIndex is int tix)
++            {
++                foreach (var mate in players.Where(p => p.TeamIndex == tix && p.Id != target.Id && !string.IsNullOrEmpty(p.PlayerName)))
++                {
++                    Mate(mate.PlayerName!);
++                }
++            }
++
++            teammateStats = grouped.Values
++                .OrderByDescending(t => t.ChestsTotal)
++                .ThenBy(t => t.PlayerName)
++                .ToList();
++            foreach (var ts in teammateStats)
++            {
++                var pd = players.FirstOrDefault(p => p.PlayerName == ts.PlayerName && p.TeamIndex == target?.TeamIndex)
++                         ?? players.FirstOrDefault(p => p.PlayerName == ts.PlayerName);
++                ts.Kills = (int)(pd?.Kills ?? 0);
++                ts.Deaths = DeathsOf(pd?.Id);
++                ts.Knocks = KnocksOf(pd?.Id);
++            }
++        }
++
+         var info = replay.Info;
+         var header = replay.Header;
+         var isRecorder = recorderPs != null && targetPlayerStates.Contains(recorderPs.Value);
+@@ -824,15 +1000,23 @@ public sealed class ReplayAnalyzer : FortniteReplayReader.ReplayReader
+             GameVersion = header?.Branch,
+             PlayerName = target?.PlayerName,
+             EpicId = target?.EpicId,
++            Skin = target != null ? SkinOf(target) : null,
+             Placement = placement,
+             TotalPlayers = (int?)replay.TeamStats?.TotalPlayers,
+             Eliminations = isRecorder ? (int?)replay.Stats?.Eliminations : null,
++            Kills = target?.Kills is uint tk ? (int)tk : (isRecorder ? (int?)replay.Stats?.Eliminations : null),
++            Deaths = target != null ? DeathsOf(target.Id) : null,
++            Assists = isRecorder ? (int?)replay.Stats?.Assists : null,
++            Knocks = target != null ? KnocksOf(target.Id) : null,
++            Revives = isRecorder ? (int?)replay.Stats?.Revives : null,
++            DamageToPlayers = isRecorder ? (int?)replay.Stats?.DamageToPlayers : null,
+             OtherInteractions = others,
+             AnalyzerVersion = CurrentVersion,
+             IsBattleRoyale = !string.IsNullOrEmpty(replay.GameData?.CurrentPlaylist) || chests.Count > 0,
+             Chests = chests,
+             TreasureFinds = finds,
+             TeamTreasureFinds = teamFinds,
++            Teammates = teammateStats,
+         };
+     }
+ }

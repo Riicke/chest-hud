@@ -1,0 +1,822 @@
+"use strict";
+const C = {gold:"#ffe03a", green:"#7be35a", red:"#ff5a5a", blue:"#5cc1ff",
+          purple:"#c77dff", teal:"#3fe0d0", muted:"#a9c6f5"};
+const RAR_COL = {Comum:"#c9d2de", Incomum:"#8be36a", Raro:"#6cc0ff", Epico:"#cf8cff",
+                 Lendario:"#ffb35c", Exotico:"#6fe8de"};
+// cor de fundo por raridade (quando a série não traz cores próprias)
+const RARITY_BG = {common:["#8a99aa","#3b4652"], uncommon:["#7ed321","#2b6b0f"], rare:["#4fb4ff","#173f8a"],
+  epic:["#c46cff","#47167a"], legendary:["#f0952a","#7a330c"], mythic:["#f5d24a","#8b6a12"], exotic:["#64e4f0","#18607a"],
+  icon:["#3ed4d4","#0f5a63"], marvel:["#ee3b3b","#6b0f13"], dc:["#5a7fdc","#1f2f6b"], gaminglegends:["#6f58f0","#1f1660"],
+  shadow:["#6a6a6a","#111"], dark:["#fb22df","#520c6f"], frozen:["#a5dcff","#3d76a8"], lava:["#f08a2a","#6e1b0a"],
+  slurp:["#29f1a3","#0b7f73"], starwars:["#3a3a3a","#050505"]};
+
+let DATA = null, PAGE = "last", EXPANDED = false, SIG = "", MAP = null, MAP_MODE = "spawns", MAP_IMG = null, LAST_ID = null;
+let SEL = null;   // id da partida que está sendo vista (null = a última)
+// ?tutorial força a tela de "ligue os replays" (prévia / prints do README), com um caminho genérico
+const FORCE_TUT = new URLSearchParams(location.search).has("tutorial");
+
+const $ = s => document.querySelector(s);
+const hms = s => s == null ? "-" : `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
+const gaps = m => { const t = m.chests.map(c=>c.t).sort((a,b)=>a-b); const g=[]; for(let i=1;i<t.length;i++) g.push(+(t[i]-t[i-1]).toFixed(1)); return g; };
+const avg = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : 0;
+const r1 = x => Math.round(x*10)/10;
+function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+/* ---------- KDA ---------- */
+const kdaText = (k, d, a, ok) => ok ? `${k ?? 0} / ${d ?? 0} / ${a == null ? "–" : a}` : null;
+const kdRatio = (k, d) => (d ? (k||0)/d : (k||0)).toFixed(2).replace(".", ",");
+
+/* ---------- skins ---------- */
+const skinUrl = (id, kind="featured") => `/skin/${id || DATA.skinDefault}/${kind}.png`;
+const skinInfo = id => (id && DATA.skinInfo && DATA.skinInfo[id]) || null;
+function skinColors(info){
+  const cs = info && info.colors;
+  if(cs && cs.length >= 2) return ["#"+cs[0].slice(0,6), "#"+cs[Math.min(2,cs.length-1)].slice(0,6)];
+  return RARITY_BG[(info && info.rarity) || "rare"] || RARITY_BG.rare;
+}
+
+/* ---------- dados ---------- */
+async function load(){
+  try{
+    const res = await fetch("/api/data",{cache:"no-store"});
+    const d = await res.json();
+    const sig = d.status + "|" + d.matches.length + "|" + d.replayCount + "|" + d.demosExists + "|" + d.demosDir + "|" + (d.matches.at(-1)?.id||"") + "|" + d.skinVersion + "|" + Object.keys(d.skinInfo||{}).length + "|" + d.rev;
+    DATA = d;
+    renderStatus();
+    if(sig !== SIG){ SIG = sig; render(); }
+    const newLast = d.matches.at(-1)?.id || null;
+    if(LAST_ID !== null && newLast && newLast !== LAST_ID){ onNewMatch(d.matches.at(-1)); }
+    LAST_ID = newLast;
+    if(!MAP){ fetch("/api/map").then(r=>r.json()).then(mm=>{ MAP=mm; if(PAGE==="map") renderMap(); }).catch(()=>{}); }
+  }catch(e){ /* servidor reiniciando */ }
+}
+
+function onNewMatch(m){
+  const total = m.chests.length, broken = m.chests.filter(c=>c.broken).length;
+  SEL = null;
+  if(PAGE !== "last") setPage("last"); else render();
+  $(".main").scrollTo({top:0});
+  try{
+    if("Notification" in window && Notification.permission === "granted"){
+      const n = new Notification("Chest HUD — partida analisada", {
+        body:`${total} baús  •  ${total-broken} abertos, ${broken} quebrados`, icon:skinUrl(m.skin,"smallicon")});
+      n.onclick = () => { window.focus(); n.close(); };
+    }
+  }catch(e){}
+  try{ window.focus(); }catch(e){}
+}
+
+function renderStatus(){
+  const st = DATA.status || "";
+  $(".status").classList.toggle("live", st.startsWith("vigiando") || st.startsWith("carregando") || st.includes("analis"));
+  $("#status-text").textContent = st || "—";
+  $("#player-name").textContent = DATA.player || "";
+  $("#chest-total").textContent = DATA.matches.reduce((a,m)=>a+m.chests.length,0).toLocaleString("pt-BR");
+  const last = DATA.matches.at(-1), img = $("#profile-img");
+  const want = last && last.skin ? skinUrl(last.skin,"smallicon") : "";
+  if(img.getAttribute("src") !== want) img.setAttribute("src", want);
+}
+
+function render(){
+  const has = DATA.matches.length > 0 && !FORCE_TUT;
+  $("#empty-state").classList.toggle("hidden", has);
+  for(const p of ["last","dash","map","event"]) $("#page-"+p).classList.toggle("hidden", !has || PAGE!==p);
+  if(!has){ renderEmpty(); return; }
+  if(PAGE==="last") renderLast(); else if(PAGE==="dash") renderDash(); else if(PAGE==="event") renderEvent(); else renderMap();
+}
+
+function setPage(key){
+  PAGE = key;
+  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active", x.dataset.page===key));
+  $(".main").scrollTo({top:0});
+  render();
+}
+
+/* ---------- sem partidas: tutorial dos replays ---------- */
+function renderEmpty(){
+  const n = FORCE_TUT ? 0 : DATA.replayCount || 0, ok = FORCE_TUT || DATA.demosExists;
+  const demosDir = FORCE_TUT ? "C:\\Users\\Você\\AppData\\Local\\FortniteGame\\Saved\\Demos" : DATA.demosDir;
+  const busy = n > 0;   // tem replay na pasta: só falta terminar de analisar
+  const folder = `<div class="tut-folder ${ok ? (n ? "ok" : "warn") : "bad"}">
+      <span class="dot"></span>
+      <div><b>${!ok ? "Pasta de replays não encontrada" : n ? `${n} replay${n>1?"s":""} na pasta — analisando…` : "Pasta de replays vazia"}</b>
+      <small>${esc(demosDir || "")}</small></div>
+      <button class="mc-link" id="tut-folder-btn">ESCOLHER OUTRA PASTA</button></div>`;
+  if(busy){
+    $("#empty-state").innerHTML = `<div class="tut"><div class="tut-head">
+      <img src="img/chest-big.webp" alt=""><div><h2>Lendo seus replays…</h2>
+      <p>${esc(DATA.status || "analisando")} — as partidas aparecem aqui assim que a análise terminar.</p></div></div>${folder}</div>`;
+  } else {
+    // ilustrações feitas em HTML/CSS (leves): imitam as telas do jogo, sem prints
+    const tg = (label, on, rec) => `<div class="fx-row ${rec?"rec":""}"><span>${label}</span><i class="fx-tg ${on?"on":""}">${on?"ATIVADO":"DESATIVADO"}</i></div>`;
+    $("#empty-state").innerHTML = `<div class="tut">
+      <div class="tut-head"><img src="img/chest-big.webp" alt="">
+        <div><h2>Ligue os replays do Fortnite</h2>
+        <p>O Chest HUD lê os <b>replays</b> que o Fortnite grava no seu PC. Eles vêm desligados — leva 1 minuto:</p></div></div>
+      <div class="tut-steps">
+        <div class="tut-step"><div class="tut-n">1</div><h4>Abra as Configurações</h4>
+          <div class="fx fx-1"><div class="fx-top"><span>LOJA</span><span>PASSE</span><span>ARMÁRIO</span><i class="fx-menu">☰</i></div>
+            <div class="fx-drop"><span>Perfil</span><span class="hl">⚙ Configurações</span><span>Ajuda</span><span>Sair</span></div></div>
+          <p>No lobby, aperte <b>Esc</b> (no controle: <b>Menu ☰</b>) e escolha a <b>engrenagem ⚙</b>.</p></div>
+        <div class="tut-step"><div class="tut-n">2</div><h4>Aba "Jogo" → Replays</h4>
+          <div class="fx fx-2"><div class="fx-tabs"><i>🖥</i><i>🔊</i><i>♿</i><i>🖱</i><i class="hl">🎮<em>JOGO</em></i><i>👤</i></div>
+            <div class="fx-list"><span>Idioma</span><span>Região</span><span class="sec">REPLAYS ▼</span></div></div>
+          <p>Vá na aba <b>Jogo</b> (ícone de controle) e desça até a seção <b>Replays</b>, quase no fim.</p></div>
+        <div class="tut-step"><div class="tut-n">3</div><h4>Ligue só o Battle Royale</h4>
+          <div class="fx fx-3"><div class="fx-sec">REPLAYS · GRAVAR</div>
+            ${tg("Battle Royale", true, true)}${tg("Times grandes", false)}${tg("Modo Criativo", false)}</div>
+          <p><b>Ative</b> "Gravar replays de Battle Royale" e deixe os de times grandes e do Criativo <b>desativados</b>. Depois clique em <b>Aplicar</b>.</p></div>
+        <div class="tut-step"><div class="tut-n">4</div><h4>Jogue uma partida</h4>
+          <div class="fx fx-4"><div class="fx-hud"><img src="img/chest.png" alt=""><b>27</b><small>BAÚS</small></div><div class="fx-ok">✔ partida analisada</div></div>
+          <p>Deixe o Chest HUD aberto. Quando a partida acabar, ela aparece aqui sozinha.</p></div>
+      </div>
+      <div class="tut-tip"><b>💡 Arquivos leves:</b> o Fortnite não tem opção de qualidade de replay — o que pesa é <b>quantos modos</b> você grava.
+        Gravando só o Battle Royale, cada partida fica entre <b>15 e 25 MB</b>, e o jogo guarda só as <b>últimas 100</b> (apaga as antigas sozinho) — no máximo uns 2 GB.
+        O Chest HUD guarda o resultado de cada partida, então pode apagar replays antigos sem perder nada.</div>
+      ${folder}
+      <p class="tut-note">Os nomes das opções podem mudar um pouco depois de uma atualização do jogo.</p>
+    </div>`;
+  }
+  $("#tut-folder-btn").addEventListener("click", () => $("#folder-btn").click());
+}
+
+/* ---------- partida selecionada ---------- */
+function curMatch(){
+  const ms = DATA.matches;
+  return (SEL && ms.find(x=>x.id===SEL)) || ms.at(-1);
+}
+function selectMatch(id){
+  SEL = id === DATA.matches.at(-1)?.id ? null : id;
+  if(PAGE !== "last") setPage("last"); else { $(".main").scrollTo({top:0}); render(); }
+}
+function stepMatch(dir){
+  if(!DATA || !DATA.matches.length) return;
+  const ms = DATA.matches, i = ms.indexOf(curMatch()) + dir;
+  if(PAGE !== "last" || (i >= 0 && i < ms.length)) selectMatch(ms[Math.max(0, Math.min(ms.length-1, i))].id);
+}
+const ddmm = d => `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}`;
+const hhmm = d => `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+
+/* ---------- tiles de stat ---------- */
+// Se as plaquinhas (baús/KDA/nome) de dois personagens se encostam, empilha as dos aliados.
+// Usa offset* (ignora a animação de entrada), então o resultado é o layout final.
+function fitTags() {
+  const stage = $("#stage");
+  if (!stage || !stage.offsetWidth) return;
+  stage.classList.remove("crowd", "crowd2");
+  if (!stage.offsetHeight) return;  // aba escondida: mede quando aparecer
+  // cada pedacinho da plaquinha (baús, KDA, nome, skin) vira um retângulo; compara só entre personagens diferentes
+  const boxes = () => [...stage.querySelectorAll(".ped")].map(p =>
+    [...p.querySelectorAll(".tag-count,.tag-kda,.tag-name,.tag-skin")].map(e => e.getBoundingClientRect()).filter(r => r.width));
+  const touch = (a, b) => a.left < b.right + 6 && b.left < a.right + 6 && a.top < b.bottom && b.top < a.bottom;
+  const hits = ps => ps.some((A, i) => ps.slice(i + 1).some(B => A.some(a => B.some(b => touch(a, b)))));
+  for (const level of ["crowd", "crowd2"]) {
+    if (!hits(boxes())) break;
+    stage.classList.add(level);
+  }
+}
+window.addEventListener("resize", () => requestAnimationFrame(fitTags));
+// a animação de entrada mexe nas posições: remede quando cada personagem termina de subir
+document.addEventListener("animationend", e => { if (e.target.classList?.contains("ped")) fitTags(); });
+// a fonte FN só carrega quando é usada e muda a largura das plaquinhas: remede quando chegar
+document.fonts?.addEventListener?.("loadingdone", () => requestAnimationFrame(fitTags));
+
+function st(label, value, color, sub, big, delay){
+  const isNum = typeof value === "number";
+  const dec = isNum && !Number.isInteger(value);
+  const v = isNum ? `<div class="st-v count" data-to="${value}" data-dec="${dec?1:0}">0</div>` : `<div class="st-v str">${value}</div>`;
+  const s = sub ? `<div class="st-s" style="color:${sub[0]}">${sub[1]}</div>` : "";
+  return `<div class="st ${big?"big":""}" style="--c:${color};--d:${delay||0}s"><div><div class="st-l">${label}</div>${s}</div>${v}</div>`;
+}
+
+function animateCounts(scope){
+  scope.querySelectorAll(".count").forEach(n=>{
+    const to = parseFloat(n.dataset.to)||0, dec = n.dataset.dec==="1";
+    const dur = 700, t0 = performance.now();
+    (function step(t){
+      const k = Math.min(1,(t-t0)/dur), e = 1-Math.pow(1-k,3), v = to*e;
+      n.textContent = dec ? v.toFixed(1) : Math.round(v);
+      if(k<1) requestAnimationFrame(step);
+    })(t0);
+  });
+}
+
+/* ---------- Última Partida (lobby) ---------- */
+function renderLast(){
+  const ms = DATA.matches, m = curMatch();
+  const idx = ms.indexOf(m), isLatest = idx === ms.length-1;
+  const total = m.chests.length;
+  const broken = m.chests.filter(c=>c.broken).length;
+  const buried = m.chests.filter(c=>c.kind && c.kind.toLowerCase().includes("enterr")).length;
+  const avgAll = r1(avg(ms.map(x=>x.chests.length)));
+  const delta = r1(total-avgAll);
+  const g = gaps(m), gAvg = g.length ? r1(avg(g)) : null;
+  const when = new Date(m.when);
+  const win = m.placement === 1;
+
+  // card da partida
+  const scale = Math.max(total, avgAll, 1) * 1.2;
+  $("#match-card").innerHTML = `
+    <div class="mc-nav">
+      <button class="mc-arrow" data-step="-1" ${idx===0?"disabled":""} title="Partida anterior (LT / ←)">‹</button>
+      <div class="mc-count">PARTIDA <b>${idx+1}</b> DE ${ms.length}</div>
+      <button class="mc-arrow" data-step="1" ${isLatest?"disabled":""} title="Próxima partida (RT / →)">›</button>
+    </div>
+    <div class="mc-kicker ${isLatest?"":"old"}">${isLatest ? "ÚLTIMA PARTIDA" : "PARTIDA ANTERIOR"}</div>
+    ${win ? `<div class="mc-royale">VITÓRIA ROYALE!</div>` : ""}
+    <div class="mc-place ${win?"win":""}"><small>#</small>${m.placement ?? "-"}</div>
+    <div class="mc-of">${m.players ? `de ${m.players} jogadores` : "colocação"}</div>
+    <div class="mc-mode">${esc(m.playlist)}</div>
+    <div class="mc-meta">${when.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})} · ${hms(m.duration)} de partida</div>
+    <div class="xp">
+      <div class="xp-top"><span>Baús vs sua média</span><b>${total} / ${avgAll}</b></div>
+      <div class="xp-bar"><i class="${total>=avgAll?"over":""}" data-w="${total/scale*100}"></i><em style="left:${avgAll/scale*100}%"></em></div>
+    </div>
+    <div class="mc-links">
+      <button class="mc-link" id="mc-all">VER TODAS AS PARTIDAS</button>
+      ${isLatest ? "" : `<button class="mc-link y" id="mc-latest">VOLTAR À ÚLTIMA <span class="gp-x">X</span></button>`}
+    </div>`;
+  $("#match-card").querySelectorAll(".mc-arrow").forEach(b=>b.addEventListener("click",()=>stepMatch(+b.dataset.step)));
+  $("#mc-all").addEventListener("click",()=>{
+    const main = $(".main"), top = $("#history-card").getBoundingClientRect().top - $(".topbar").offsetHeight - 12;
+    main.scrollTo({top: main.scrollTop + top});
+  });
+  $("#mc-latest")?.addEventListener("click",()=>selectMatch(ms.at(-1).id));
+
+  // histórico: todas as partidas, mais nova primeiro
+  const best = Math.max(...ms.map(x=>x.chests.length));
+  $("#history-card").innerHTML = `<h3>Histórico de partidas <span class="h3-sub">${ms.length} partidas · clique para ver</span></h3>
+    <div class="hist"><table><thead><tr><th>#</th><th>Quando</th><th>Modo</th><th>Colocação</th><th>Baús</th><th>K / D / A</th><th>Dano</th><th>Skin</th></tr></thead>
+    <tbody>${ms.map((x,i)=>{
+      const d = new Date(x.when), n = x.chests.length, info = skinInfo(x.skin);
+      return `<tr class="${x===m?"sel":""}" data-id="${esc(x.id)}">
+        <td class="mono">${i+1}</td><td>${ddmm(d)} <span class="mono">${hhmm(d)}</span></td>
+        <td class="h-mode">${esc(x.playlist)}</td>
+        <td class="num ${x.placement===1?"gold":""}">${x.placement===1?"👑 #1":x.placement!=null?"#"+x.placement:"–"}</td>
+        <td class="num ${n===best?"gold":""}">${n}</td>
+        <td class="num">${x.hasKda ? kdaText(x.kills,x.deaths,x.assists,true) : "–"}</td>
+        <td class="num">${x.damage ?? "–"}</td>
+        <td class="h-skin"><img src="${skinUrl(x.skin,"smallicon")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">${info?esc(info.name):""}</td></tr>`;
+    }).reverse().join("")}</tbody></table></div>`;
+  $("#history-card").querySelectorAll("tbody tr").forEach(tr=>tr.addEventListener("click",()=>selectMatch(tr.dataset.id)));
+  const selRow = $("#history-card tr.sel"), hist = $("#history-card .hist");
+  if(selRow && hist) hist.scrollTop = Math.max(0, selRow.offsetTop - hist.clientHeight/2);
+
+  // squad no palco
+  const me = {name: DATA.player || "Você", total, skin: m.skin, me: true, kda: kdaText(m.kills, m.deaths, m.assists, m.hasKda)};
+  const squad = m.mates.map(t=>({name:t.name, total:t.total, skin:t.skin, me:false, kda: kdaText(t.kills, t.deaths, null, t.deaths != null)}));
+  squad.splice(Math.floor(squad.length/2), 0, me);
+  const n = squad.length;
+  $("#stage").innerHTML = squad.map((p,i)=>{
+    const k = i - (n-1)/2;
+    const info = skinInfo(p.skin);
+    const [c1] = skinColors(info);
+    const known = !!p.skin;
+    const style = `--k:${k};--h:${p.me?.94:.8};--z:${p.me?6:5-Math.round(Math.abs(k))};--d:${i*.08}s;--rc:${c1};--rcl:${c1}`;
+    return `<div class="ped ${p.me?"me":""} ${known?"":"unknown"}" style="${style}">
+      <div class="plate"></div>
+      <img class="skin" src="${skinUrl(p.skin)}" alt="" onerror="this.style.visibility='hidden'">
+      <div class="tag">
+        <div class="tag-row">
+          <div class="tag-count"><img src="img/chest.png" alt="">${p.total}<small>${p.me?"BAÚS":"BAÚS*"}</small></div>
+          ${p.kda ? `<div class="tag-kda"><small>K/D/A</small>${p.kda}</div>` : ""}
+        </div>
+        <div class="tag-name">${esc(p.name).slice(0,20)}</div>
+        <div class="tag-skin">${info ? esc(info.name) : (known ? "" : "traje desconhecido")}</div>
+      </div>
+    </div>`;
+  }).join("");
+  $("#stage").style.setProperty("--n", n);
+  requestAnimationFrame(fitTags);
+  document.fonts?.ready.then(() => requestAnimationFrame(fitTags));
+  $("#stage-note").textContent = m.mates.length
+    ? "* aliados: contagem parcial — o replay só registra os baús que eles abriram perto de você" : "";
+
+  // coluna de stats
+  $("#stat-col").innerHTML =
+    st("Baús", total, C.gold, [delta>=0?C.green:C.red, `${delta>=0?"+":""}${delta} vs sua média`], true, 0) +
+    st("K / D / A", m.hasKda ? kdaText(m.kills, m.deaths, m.assists, true) : (m.kills ?? "-"), C.red,
+       m.hasKda ? [C.muted, `${m.knocks ?? 0} derrubadas · K/D ${kdRatio(m.kills, m.deaths)}`] : [C.muted, "atualizando…"], true, .06) +
+    st("Dano em jogadores", m.damage ?? "-", C.red, m.revives ? [C.muted, `${m.revives} reanimaç${m.revives===1?"ão":"ões"}`] : null, false, .12) +
+    st("Abertos", total-broken, C.blue, null, false, .18) +
+    st("Quebrados", broken, C.blue, null, false, .24) +
+    st("Enterrados", buried, C.teal, null, false, .30) +
+    st("Intervalo médio", gAvg != null ? gAvg+"s" : "-", C.purple, null, false, .36);
+
+  // visão da partida
+  const dur = m.duration || Math.max(1,...m.chests.map(c=>c.t));
+  const ticks = [0,.25,.5,.75,1].map(f=>`<div class="tick" style="left:${f*100}%"></div><div class="tlabel" style="left:${f*100}%">${hms(dur*f)}</div>`).join("");
+  const marks = m.chests.map(c=>`<div class="mk ${c.broken?"broken":""}" style="left:${Math.min(100,c.t/dur*100)}%" title="${hms(c.t)} ${esc(c.kind)}"></div>`).join("");
+  const cats = {weapon:0,heal:0,ammo:0,util:0};
+  m.chests.forEach(c=>c.loot.forEach(l=>cats[l.cat]++));
+  const totIt = Object.values(cats).reduce((a,b)=>a+b,0)||1;
+  const catDef = [["weapon","Armas",C.blue],["heal","Curas / escudo",C.teal],["ammo","Munição",C.gold],["util","Utilitários",C.purple]];
+  $("#overview-card").innerHTML = `<h3>Linha do tempo</h3>
+    <div class="timeline"><div class="axis"></div>${ticks}${marks}</div>
+    <div class="legend"><span><b>${total}</b> baús</span><span>intervalo médio <b>${gAvg ?? "-"}s</b></span>
+      <span class="lg"><i class="ds"></i> aberto</span><span class="lg"><i class="ds o"></i> quebrado</span></div>
+    <div class="loot"><h3 style="margin:18px 0 6px">Loot dos baús</h3>
+    ${catDef.map(([k,lbl,col])=>`<div class="lrow"><div class="lname">${lbl}</div>
+      <div class="bar"><i style="background:${col}" data-w="${cats[k]/totIt*100}"></i></div><div class="lval">${cats[k]}</div></div>`).join("")}</div>`;
+
+  // esquadrão (tabela)
+  const dash = v => v == null ? "–" : v;
+  const rows = [[DATA.player||"Você", total, total-broken, broken, m.skin, true, m.kills, m.hasKda ? m.deaths : null, m.assists, m.knocks]]
+    .concat(m.mates.map(t=>[t.name, t.total, t.open, t.broken, t.skin, false, t.kills, t.deaths, null, t.knocks]));
+  $("#squad-card").innerHTML = `<h3>Esquadrão ${m.mates.length ? "" : "<span class='h3-sub'>solo</span>"}</h3>
+    <div class="squad"><table><thead><tr><th>Jogador</th><th>Baús</th><th>Abriu</th><th>Quebr.</th><th class="sep">K</th><th>D</th><th>A</th><th>Derrub.</th></tr></thead>
+    <tbody>${rows.map(([nm,t,o,b,sk,isMe,k,d,a,kn])=>`<tr class="${isMe?"me":""}">
+      <td><img src="${skinUrl(sk,"smallicon")}" alt="" onerror="this.style.visibility='hidden'">${esc(nm).slice(0,20)}</td>
+      <td class="num">${t}</td><td class="num">${o}</td><td class="num">${b}</td>
+      <td class="num sep">${dash(k)}</td><td class="num">${dash(d)}</td><td class="num">${dash(a)}</td><td class="num">${dash(kn)}</td></tr>`).join("")}</tbody></table></div>
+    ${m.mates.length ? `<p class="squad-note">⚠ Baús dos aliados são parciais (o replay só registra os que eles abriram <b>perto de você</b>). Abates e mortes são exatos; assistências o jogo só grava para você.</p>` : ""}`;
+
+  // lista detalhada
+  let prev = null;
+  const trs = m.chests.map((c,i)=>{
+    const gap = prev==null ? "-" : `+${r1(c.t-prev)}s`; prev = c.t;
+    const loot = c.loot.slice(0,4).map(l=>`<span class="rar" style="color:${RAR_COL[l.rarity]||"#fff"}">${esc(l.name)}</span>`).join(", ");
+    return `<tr><td class="mono">${i+1}</td><td class="mono">${hms(c.t)}</td><td class="mono">${gap}</td>
+      <td>${esc(c.kind)}</td><td><span class="pill">${c.broken?"Quebrou":"Abriu"}</span></td><td>${loot}</td></tr>`;
+  }).join("");
+  $("#detail-body").innerHTML = `<table><thead><tr><th>#</th><th>Tempo</th><th>Intervalo</th><th>Tipo</th><th>Ação</th><th>Loot</th></tr></thead><tbody>${trs}</tbody></table>`;
+  $("#detail-card").classList.toggle("open", EXPANDED);
+
+  // gráficos
+  const recent = ms.slice(-12);
+  $("#last-charts").innerHTML =
+    chartCard("Baús por partida (recentes)", barChart(recent.map(x=>x.chests.length), recent.map(x=>{const d=new Date(x.when);return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}`;}), C.blue)) +
+    chartCard("Tempo médio entre baús (menor = melhor)", lineChart(recent.map(x=>{const gg=gaps(x);return gg.length?r1(avg(gg)):null;}).filter(v=>v!=null)));
+
+  const scope = $("#page-last");
+  animateCounts(scope);
+  requestAnimationFrame(()=>scope.querySelectorAll(".bar i, .xp-bar i").forEach(i=>i.style.width=Math.min(100,i.dataset.w)+"%"));
+}
+
+/* ---------- Carreira ---------- */
+function renderDash(){
+  const ms = DATA.matches;
+  const total = ms.reduce((a,m)=>a+m.chests.length,0);
+  const broken = ms.reduce((a,m)=>a+m.chests.filter(c=>c.broken).length,0);
+  const n = ms.length;
+  const dayKey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  const byDay = {};
+  ms.forEach(m=>{const k=dayKey(new Date(m.when)); byDay[k]=(byDay[k]||0)+m.chests.length;});
+  const today = new Date();
+  const todayN = byDay[dayKey(today)]||0;
+  let weekN=0; for(let i=0;i<7;i++){const d=new Date(today);d.setDate(today.getDate()-i);weekN+=byDay[dayKey(d)]||0;}
+  const active = Object.values(byDay).filter(v=>v>0);
+  const allGaps = ms.flatMap(gaps);
+  const cpms = ms.filter(m=>m.duration).map(m=>m.chests.length/(m.duration/60));
+  const wins = ms.filter(m=>m.placement===1).length;
+  $("#dash-sub").textContent = `${n} partidas analisadas  •  ${total} baús no total`;
+
+  $("#dash-kpis").innerHTML =
+    st("Baús no total", total, C.gold, null, true) + st("Partidas", n, C.blue) + st("Média / partida", r1(total/n), C.green) +
+    st("Hoje", todayN, C.blue) + st("Últimos 7 dias", weekN, C.purple) + st("Média / dia", active.length?r1(avg(active)):"-", C.teal) +
+    st("Melhor partida", Math.max(...ms.map(m=>m.chests.length)), C.gold) + st("Quebrados", total?Math.round(100*broken/total)+"%":"-", C.blue) +
+    st("Entre baús", allGaps.length?r1(avg(allGaps))+"s":"-", C.purple) + st("Baús / min", cpms.length?r1(avg(cpms)):"-", C.teal) +
+    st("Vitórias", wins, C.gold);
+
+  // KDA (só partidas já analisadas com KDA)
+  const kms = ms.filter(m=>m.hasKda);
+  const K = kms.reduce((a,m)=>a+(m.kills||0),0), D = kms.reduce((a,m)=>a+(m.deaths||0),0);
+  const A = kms.reduce((a,m)=>a+(m.assists||0),0), KN = kms.reduce((a,m)=>a+(m.knocks||0),0);
+  const dmg = kms.filter(m=>m.damage!=null).map(m=>m.damage);
+  $("#dash-kda").innerHTML = kms.length
+    ? st("K / D / A total", `${K} / ${D} / ${A}`, C.red, [C.muted, `${kms.length} partidas`], true) +
+      st("K/D", kdRatio(K, D), C.red) + st("Abates / partida", r1(K/kms.length), C.red) +
+      st("Derrubadas", KN, C.purple) + st("Dano médio", dmg.length?Math.round(avg(dmg)):"-", C.gold) +
+      st("Melhor (abates)", Math.max(...kms.map(m=>m.kills||0)), C.gold)
+    : `<p class="sub">Atualizando o KDA das partidas antigas…</p>`;
+
+  // armário: skins usadas
+  const by = {};
+  for(const m of ms){ if(!m.skin) continue; const g = by[m.skin] ??= {n:0, c:0, last:0, k:0, kn:0}; g.n++; g.c += m.chests.length; g.last = Math.max(g.last, Date.parse(m.when)); if(m.hasKda){ g.k += m.kills||0; g.kn++; } }
+  const ids = Object.keys(by).sort((a,b)=>by[b].n-by[a].n || by[b].last-by[a].last);
+  $("#locker").innerHTML = ids.length ? ids.map(id=>{
+    const info = skinInfo(id), [c1,c2] = skinColors(info), g = by[id];
+    return `<div class="item" style="--c1:${c1};--c2:${c2}" title="${esc(info?.seriesName || info?.rarityName || "")}">
+      <img src="${skinUrl(id,"icon")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+      <div class="it-badge">${g.n}×</div>
+      <div class="it-band"><div class="it-name">${esc(info?.name || id.replace(/^(cid_|character_)/,"").replace(/_/g," "))}</div>
+      <div class="it-meta">${r1(g.c/g.n)} baús${g.kn ? ` · ${r1(g.k/g.kn)} abates` : ""} / partida</div></div><div class="it-rar"></div></div>`;
+  }).join("") : `<p class="sub">As skins aparecem aqui conforme o log do Fortnite registra suas partidas.</p>`;
+
+  const days=[]; for(let i=13;i>=0;i--){const d=new Date(today);d.setDate(today.getDate()-i);days.push(d);}
+  const effVals = ms.slice(-20).map(m=>{const g=gaps(m);return g.length?r1(avg(g)):null;}).filter(v=>v!=null);
+  $("#dash-charts").innerHTML =
+    chartCard("Baús por dia (últimos 14 dias)", barChart(days.map(d=>byDay[dayKey(d)]||0), days.map(d=>`${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}`), C.blue)) +
+    chartCard("Tempo médio entre baús (menor = melhor)", lineChart(effVals));
+  animateCounts($("#page-dash"));
+}
+
+/* ---------- Caça ao Tesouro ---------- */
+// Probabilidade de achar pelo menos 1 em n baús: 1-(1-p)^n. Cada baú é um sorteio independente.
+const EV_PACES = [5, 10, 15, 20, 30];
+const EV_FOUND_KEY = "chesthud.treasureFound", EV_EXTRA_KEY = "chesthud.treasureExtraChests";
+let EV_PACE = null;   // partidas por dia na projeção (null = seu ritmo atual)
+const evFound = () => { try { return JSON.parse(localStorage.getItem(EV_FOUND_KEY)) || {}; } catch(e){ return {}; } };
+const evExtra = () => Math.max(0, parseInt(localStorage.getItem(EV_EXTRA_KEY) || "0", 10) || 0);
+const atLeastOne = (p, n) => n > 0 && p > 0 ? 1 - Math.exp(n * Math.log1p(-p)) : 0;
+const fmtN = n => Math.round(n).toLocaleString("pt-BR");
+const oneIn = p => p > 0 ? "1 em " + fmtN(1/p) : "—";
+function pct(p){
+  const v = p*100;
+  const s = v >= 99.5 ? ">99" : v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v >= 0.01 ? v.toFixed(2) : v > 0 ? "<0,01" : "0";
+  return s.replace(".", ",") + "%";
+}
+function dur(ms){
+  if(ms <= 0) return "agora";
+  const m = Math.floor(ms/60000), d = Math.floor(m/1440), h = Math.floor(m%1440/60), mm = m%60;
+  return d ? `${d}d ${h}h` : h ? `${h}h ${String(mm).padStart(2,"0")}min` : `${mm}min`;
+}
+const evWhen = t => new Date(t).toLocaleString("pt-BR",{weekday:"short", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"});
+const evHour = t => new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit", minute:"2-digit"});
+
+// chance por baú deste tesouro no instante t (partida normal, sem Hora do Tesouro)
+function evItemP(item, w, t){
+  const E = EVENT;
+  if(t < E.start || t >= E.end) return 0;
+  const inWeek = t >= E.weekStarts[w] && (w+1 >= E.weekStarts.length || t < E.weekStarts[w+1]);
+  if(!inWeek && t < E.golden) return 0;     // fora da semana dele, só volta na Semana Dourada
+  if(item.kind === "outfit") return 1/(t >= E.golden ? E.odds.outfitGolden : E.odds.outfit);
+  return 1/E.odds[item.kind];
+}
+
+function evStats(){
+  const E = EVENT, now = Date.now();
+  const ms = DATA.matches.filter(m => { const t = Date.parse(m.when); return t >= E.start && t < E.end; });
+  const times = ms.flatMap(m => { const t0 = Date.parse(m.when); return m.chests.map(c => t0 + (c.t||0)*1000); });
+  const base = ms.length ? ms : DATA.matches;
+  const perMatch = base.length ? base.reduce((a,m)=>a+m.chests.length,0)/base.length : 0;
+  // ritmo: partidas por dia ativo (últimos 7 dias) e tempo real por partida (fila + lobby + jogo)
+  const recent = DATA.matches.filter(m => now - Date.parse(m.when) < 7*864e5);
+  const days = new Set(recent.map(m => new Date(m.when).toDateString()));
+  const perDay = days.size ? recent.length/days.size : 0;
+  const starts = DATA.matches.map(m => Date.parse(m.when)).sort((a,b)=>a-b);
+  const cyc = []; for(let i=1;i<starts.length;i++){ const d = (starts[i]-starts[i-1])/60000; if(d > 5 && d < 45) cyc.push(d); }
+  cyc.sort((a,b)=>a-b);
+  const cycleMin = cyc.length ? cyc[Math.floor(cyc.length/2)] : (avg(base.map(m=>m.duration||0))/60 + 4) || 24;
+  const first = ms.length ? Math.min(...ms.map(m=>Date.parse(m.when))) : null;
+  return {now, ms, times, perMatch, perDay, cycleMin, perHour: perMatch*60/cycleMin, first, extra: evExtra()};
+}
+
+function evCyclePace(dir){
+  const s = evStats();
+  const cur = EV_PACE ?? Math.max(1, Math.round(s.perDay));
+  const opts = [...new Set([...EV_PACES, Math.max(1, Math.round(s.perDay))])].sort((a,b)=>a-b);
+  let i = opts.indexOf(cur); i = (i + dir + opts.length) % opts.length;
+  EV_PACE = opts[i]; renderEvent();
+}
+
+function renderEvent(){
+  const E = EVENT, S = evStats(), now = S.now, found = evFound();
+  const nHud = S.times.length, nAll = nHud + S.extra;
+  const pTok = 1/E.odds.token;
+  const tokNow = atLeastOne(pTok, nAll);
+  const th = E.treasureHours.find(h => h.end > now);
+  const live = th && now >= th.start;
+  const ended = now >= E.end;
+
+  // tesouro por tesouro: chance de já ter achado com os seus baús (pelo horário de cada baú)
+  // quantas partidas você jogou com cada skin (pelo nome), pra destacar a versão dourada dela
+  const used = {}; for(const m of DATA.matches){ const nm = (skinInfo(m.skin)?.name || "").toLowerCase(); if(nm) used[nm] = (used[nm]||0)+1; }
+  const usedCount = re => Object.entries(used).reduce((a,[nm,c]) => a + (new RegExp(re).test(nm) ? c : 0), 0);
+  let expItems = 0, nFound = 0, mainItem = null;
+  const items = E.weeks.flatMap((wk, w) => wk.items.map((it, j) => {
+    const id = `w${w+1}-${it.kind}`;
+    let logq = 0; for(const t of S.times){ const p = evItemP(it, w, t); if(p) logq += Math.log1p(-p); }
+    const had = 1 - Math.exp(logq);
+    expItems += had;
+    const isFound = !!found[id]; if(isFound) nFound++;
+    const uses = it.match ? usedCount(it.match) : 0, isMain = uses > 0;
+    const o = {...it, id, w, had, isFound, isMain, uses, pNow: evItemP(it, w, Math.min(Math.max(now, E.start), E.end-1))};
+    if(isMain && !isFound && (!mainItem || uses > mainItem.uses)) mainItem = o;   // a skin sua que você mais usa
+    return o;
+  }));
+  const left = k => items.filter(i => i.kind === k && !i.isFound);
+  const expGizmo = nHud / E.odds.gizmo;
+
+  // ---- hero ----
+  const firstTxt = S.first ? new Date(S.first).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}) : "—";
+  $("#ev-hero").innerHTML = `
+    <div class="ev-token"><img src="${E.token.img}" alt=""></div>
+    <div class="ev-main">
+      <div class="ev-kicker">${E.name.toUpperCase()} · ${ended ? "ENCERRADO" : now >= E.golden ? "SEMANA DOURADA" : "EM ANDAMENTO"}</div>
+      <div class="ev-title">${E.token.name} <small>${E.token.sub}</small></div>
+      <div class="ev-big">${pct(tokNow)}</div>
+      <div class="ev-bigsub">de chance de você já ter achado o token com <b>${fmtN(nAll)}</b> baús
+        ${S.extra ? `(${fmtN(nHud)} do HUD + ${fmtN(S.extra)} de antes)` : `(registrados pelo HUD desde ${firstTxt})`}</div>
+      <div class="ev-odds">${oneIn(pTok)} por baú · ${oneIn(pTok*E.boost.token)} na Hora do Tesouro
+        <button class="ev-btn" id="ev-extra">${S.extra ? "Editar" : "Somar"} baús de antes do HUD</button></div>
+    </div>
+    <div class="ev-clocks">
+      ${th ? `<div class="ev-clock ${live?"live":""}"><span>${live ? "HORA DO TESOURO — AGORA!" : "HORA DO TESOURO"}</span>
+        <b>${live ? "termina em " + dur(th.end-now) : dur(th.start-now)}</b><em>${evWhen(th.start)} – ${evHour(th.end)}</em></div>` : ""}
+      <div class="ev-clock"><span>${ended ? "EVENTO" : "FIM DO EVENTO"}</span><b>${ended ? "encerrado" : dur(E.end-now)}</b><em>${evWhen(E.end)}</em></div>
+      ${now >= E.golden && !ended ? `<div class="ev-gold">Semana Dourada: os tesouros das 5 semanas estão nos baús e o traje dourado sai 2× mais fácil</div>` : ""}
+    </div>`;
+  $("#ev-extra").onclick = () => {
+    const v = prompt("Quantos baús você abriu na temporada ANTES de usar o HUD? (só entra na chance do token)", S.extra || "");
+    if(v !== null){ localStorage.setItem(EV_EXTRA_KEY, String(Math.max(0, parseInt(v,10) || 0))); renderEvent(); }
+  };
+
+  // ---- KPIs ----
+  $("#ev-kpis").innerHTML =
+    st("Baús no evento", nHud, C.gold, [C.muted, `${S.ms.length} partidas desde ${firstTxt}`], true, 0) +
+    st("Baús / partida", r1(S.perMatch), C.blue, null, false, .04) +
+    st("Baús / hora", Math.round(S.perHour), C.teal, [C.muted, `~${Math.round(S.cycleMin)} min por partida com fila`], false, .08) +
+    st("Tesouros esperados", r1(expItems + expGizmo), C.purple, [C.muted, `${r1(expGizmo)} bugigangas + ${r1(expItems)} itens`], false, .12) +
+    st("Marcados como achados", `${nFound} / ${items.length}`, C.green, [C.muted, "clique nos tesouros abaixo"], false, .16);
+
+  // ---- Hora do Tesouro ----
+  if(th){
+    const mins = (th.end - Math.max(now, th.start))/60000;
+    const n = S.perHour * mins/60;
+    const tokTH = atLeastOne(pTok*E.boost.token, n), tokNorm = atLeastOne(pTok, n);
+    const cars = left("car").length, outs = left("outfit").length;
+    const carTH = atLeastOne(E.boost.car/E.odds.car, n*cars);
+    const outTH = atLeastOne(E.boost.outfit/E.odds.outfitGolden, n*outs);
+    const mainTH = mainItem && !mainItem.isFound ? atLeastOne(E.boost.outfit/E.odds.outfitGolden, n) : null;
+    $("#ev-hour").innerHTML = `<h3>Hora do Tesouro <span class="h3-sub">${evWhen(th.start)} – ${evHour(th.end)}</span></h3>
+      <p class="ev-p">Jogando a janela inteira no seu ritmo (${Math.round(S.perHour)} baús/h) você abre <b>~${fmtN(n)} baús</b>.
+        Cada baú vale <b>${E.boost.token}×</b> pro token, <b>${E.boost.car}×</b> pros carros e <b>${E.boost.outfit}×</b> pros trajes dourados.</p>
+      ${evRow("Token (Acesso à Loja Pirata)", tokTH, `sem o bônus seria ${pct(tokNorm)}`, E.token.img)}
+      ${cars ? evRow(`Algum carro dourado (${cars} restantes)`, carTH, `${oneIn(E.boost.car/E.odds.car)} por carro`, "img/event/prize-urus.webp") : ""}
+      ${outs ? evRow(`Algum traje dourado (${outs} restantes)`, outTH, `${oneIn(E.boost.outfit/E.odds.outfitGolden)} por traje`, "img/event/25303.jpg") : ""}
+      ${mainTH != null ? evRow(`${mainItem.name} (skin que você usa)`, mainTH, "só ela", mainItem.img, true) : ""}
+      <p class="ev-tip">Dica: na Hora do Tesouro cada minuto conta 1,5× a 10×. Pouse onde tem muito baú (aba Mapa) e não perca tempo no fim da partida.</p>`;
+  } else {
+    $("#ev-hour").innerHTML = `<h3>Hora do Tesouro</h3><p class="ev-p">Não há mais Horas do Tesouro anunciadas.</p>`;
+  }
+
+  // ---- Projeção até o fim ----
+  const pace = EV_PACE ?? Math.max(1, Math.round(S.perDay));
+  const daysLeft = Math.max(0, (E.end - now)/864e5);
+  const futMatches = pace * daysLeft, fut = futMatches * S.perMatch;
+  const carsL = left("car").length;
+  const opts = [...new Set([...EV_PACES, Math.max(1, Math.round(S.perDay))])].sort((a,b)=>a-b);
+  $("#ev-proj").innerHTML = `<h3>Até o fim do evento <span class="h3-sub">${ended ? "encerrado" : `faltam ${dur(E.end-now)}`}</span></h3>
+    <div class="ev-pace">Partidas por dia: ${opts.map(o=>`<button class="ev-chip ${o===pace?"on":""}" data-pace="${o}">${o}${o===Math.max(1,Math.round(S.perDay))?"<small>seu ritmo</small>":""}</button>`).join("")}<span class="btn-a">A</span></div>
+    <p class="ev-p">${fmtN(futMatches)} partidas → <b>~${fmtN(fut)} baús</b> a mais (fora a Hora do Tesouro).</p>
+    ${evRow("Token daqui até o fim", atLeastOne(pTok, fut), `na temporada toda: ${pct(atLeastOne(pTok, nAll + fut))}`, E.token.img)}
+    ${carsL ? evRow(`Algum carro dourado (${carsL} restantes)`, atLeastOne(1/E.odds.car, fut*carsL), "", "img/event/prize-g-class-2.webp") : ""}
+    ${mainItem && !mainItem.isFound ? evRow(`${mainItem.name} (skin que você usa)`, atLeastOne(1/E.odds.outfitGolden, fut), "", mainItem.img, true) : ""}`;
+  document.querySelectorAll("#ev-proj .ev-chip").forEach(b => b.onclick = () => { EV_PACE = +b.dataset.pace; renderEvent(); });
+
+  // ---- choque de realidade ----
+  const need = p => Math.log(0.5)/Math.log1p(-p);
+  const n50 = need(pTok), m50 = n50/(S.perMatch||1), d50 = m50/(pace||1);
+  const nAny = Math.log(0.5)/Math.log1p(-1/21);
+  $("#ev-real").innerHTML = `<h3>Choque de realidade</h3>
+    <div class="ev-real">
+      <div><b>${fmtN(n50)}</b><span>baús pra ter 50% de chance do token</span></div>
+      <div><b>${fmtN(m50)}</b><span>partidas no seu ritmo (${r1(S.perMatch)} baús cada)</span></div>
+      <div><b>${d50 >= 365 ? r1(d50/365).toString().replace(".",",") + " anos" : fmtN(d50) + " dias"}</b><span>jogando ${pace} partidas por dia</span></div>
+      <div><b>1 em 21</b><span>baús tem <i>algum</i> tesouro (50% de chance a cada ${fmtN(nAny)} baús) — quase sempre bugiganga ou tela</span></div>
+    </div>
+    <p class="ev-tip">Abrir mais baús não “acumula” sorte: cada baú é um sorteio novo. O que muda a sua chance é a quantidade de baús — por isso a Hora do Tesouro e pousos com muitos baús fazem diferença.</p>`;
+
+  // ---- tesouros por semana ----
+  $("#ev-found-sub").textContent = `chance de cada um já ter caído pra você · clique pra marcar o que achou`;
+  $("#ev-weeks").innerHTML = E.weeks.map((wk, w) => {
+    const start = new Date(E.weekStarts[w]).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
+    const cur = now >= E.weekStarts[w] && (w+1 >= E.weekStarts.length || now < E.weekStarts[w+1]);
+    return `<div class="ev-week ${cur?"cur":""}">
+      <div class="ev-wh" style="background-image:url(${wk.crew})"><b>SEMANA ${w+1}</b><span>${start}${cur?" · ATUAL":""}</span></div>
+      ${items.filter(i=>i.w===w).map(i => `
+        <button class="ev-item k-${i.kind} ${i.isFound?"found":""} ${i.isMain?"main":""}" data-id="${i.id}" title="${i.isFound?"Desmarcar":"Marcar como achado"}">
+          <img src="${i.img}" alt="" loading="lazy">
+          <div class="ev-it">
+            <div class="ev-in">${esc(i.name)}</div>
+            <div class="ev-ik">${i.sub || E.kinds[i.kind]}${i.isMain?` <em>VOCÊ USA · ${i.uses}×</em>`:""}</div>
+            <div class="ev-io">${i.isFound ? "✔ ACHEI" : `${oneIn(i.pNow)} agora · você: <b>${pct(i.had)}</b>`}</div>
+          </div>
+        </button>`).join("")}
+    </div>`;
+  }).join("");
+  document.querySelectorAll("#ev-weeks .ev-item").forEach(b => b.onclick = () => {
+    const f = evFound(); if(f[b.dataset.id]) delete f[b.dataset.id]; else f[b.dataset.id] = Date.now();
+    localStorage.setItem(EV_FOUND_KEY, JSON.stringify(f)); renderEvent();
+  });
+  $("#ev-src").innerHTML = `Chances oficiais da Epic (partida normal) · datas e tesouros: fortnite.gg/treasure-hunt · horários no seu fuso.
+    Conta todo baú que o replay registrou (abertos e quebrados); se quebrar baú não valer pro evento, a chance real é um pouco menor.`;
+  animateCounts($("#page-event"));
+}
+
+function evRow(label, p, sub, img, hl){
+  return `<div class="ev-row ${hl?"hl":""}"><img src="${img}" alt=""><div class="ev-rl"><b>${esc(label)}</b><span>${sub||""}</span></div>
+    <div class="ev-rp">${pct(p)}</div><div class="ev-bar"><i style="width:${Math.max(0.8, Math.min(100, p*100))}%"></i></div></div>`;
+}
+
+/* ---------- gráficos ---------- */
+function chartCard(title,svg){return `<div class="panel chart-card"><h3>${title}</h3>${svg}</div>`;}
+
+function barChart(vals,labels,color){
+  const W=560,H=240,pl=38,pr=12,pt=20,pb=30, iw=W-pl-pr, ih=H-pt-pb;
+  const mx=Math.max(1,...vals), bw=iw/vals.length;
+  let g="";
+  for(let i=0;i<=4;i++){const y=pt+ih*i/4;g+=`<line x1="${pl}" y1="${y}" x2="${W-pr}" y2="${y}" stroke="rgba(255,255,255,.09)"/><text x="${pl-6}" y="${y+3}" text-anchor="end" fill="#7f9fd6" font-size="9">${Math.round(mx*(1-i/4))}</text>`;}
+  let bars="",vl="",lb="";
+  vals.forEach((v,i)=>{
+    const bh=ih*(v/mx), x=pl+i*bw+5, y=pt+ih-bh, ww=bw-10, col=(v===mx&&v>0)?C.gold:color;
+    if(v>0){bars+=`<path d="M${x+4} ${y} L${x+ww} ${y} L${x+ww-4} ${pt+ih} L${x} ${pt+ih} Z" fill="${col}"/>`;
+      vl+=`<text x="${x+ww/2}" y="${y-6}" text-anchor="middle" fill="#fff" font-size="11" font-family="FN,Impact" >${v}</text>`;}
+    lb+=`<text x="${pl+i*bw+bw/2}" y="${H-10}" text-anchor="middle" fill="#7f9fd6" font-size="9">${labels[i]}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}">${g}${bars}${vl}${lb}</svg>`;
+}
+
+function lineChart(vals){
+  const W=560,H=240,pl=42,pr=14,pt=28,pb=26, iw=W-pl-pr, ih=H-pt-pb;
+  if(vals.length<2) return `<svg viewBox="0 0 ${W} ${H}"><text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#7f9fd6" font-size="12">Precisa de mais partidas</text></svg>`;
+  const mn=Math.min(...vals), mx=Math.max(...vals), rng=(mx-mn)||1, step=iw/(vals.length-1);
+  const pts=vals.map((v,i)=>[pl+i*step, pt+ih*((v-mn)/rng)]);
+  let grid="";for(let i=0;i<=3;i++){const y=pt+ih*i/3;grid+=`<line x1="${pl}" y1="${y}" x2="${W-pr}" y2="${y}" stroke="rgba(255,255,255,.08)"/>`;}
+  const line=pts.map((p,i)=>(i?"L":"M")+p[0]+" "+p[1]).join(" ");
+  const area=`M${pl} ${pt+ih} `+pts.map(p=>`L${p[0]} ${p[1]}`).join(" ")+` L${pts.at(-1)[0]} ${pt+ih} Z`;
+  const dots=pts.map(p=>`<rect x="${p[0]-4}" y="${p[1]-4}" width="8" height="8" transform="rotate(45 ${p[0]} ${p[1]})" fill="${C.gold}"/>`).join("");
+  const trend = vals.at(-1)<vals[0]?"melhorando":vals.at(-1)>vals[0]?"piorando":"estável";
+  return `<svg viewBox="0 0 ${W} ${H}"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="${C.blue}" stop-opacity=".4"/><stop offset="1" stop-color="${C.blue}" stop-opacity="0"/></linearGradient></defs>
+    ${grid}<path d="${area}" fill="url(#ag)"/><path d="${line}" fill="none" stroke="${C.blue}" stroke-width="2.6" stroke-linejoin="round"/>${dots}
+    <text x="${pl}" y="${pt-12}" fill="${C.green}" font-size="10" font-weight="700">melhor ${mn}s</text>
+    <text x="${pl}" y="${pt+ih+18}" fill="${C.red}" font-size="10" font-weight="700">pior ${mx}s</text>
+    <text x="${W-pr}" y="${pt-12}" text-anchor="end" fill="#a9c6f5" font-size="10" font-weight="700">tendência: ${trend}</text></svg>`;
+}
+
+/* ---------- Mapa de Loot ---------- */
+function heatColor(ratio){
+  if(ratio >= 0.60) return ["255,48,52", 0.62];    // vermelho: pouse aqui
+  if(ratio >= 0.40) return ["255,122,36", 0.46];   // laranja: bom pouso
+  if(ratio >= 0.26) return ["255,200,80", 0.26];   // amarelo fraco
+  return [null, 0];                                 // só o número sobre o mapa
+}
+
+function renderMap(){
+  const cv = $("#map-canvas");
+  if(!MAP || !MAP.bounds){ $("#map-sub").textContent = "mapa indisponível (sem internet?)"; return; }
+  const b = MAP.bounds, tr = MAP.transform;
+  const aspect = (b[3]-b[1])/(b[2]-b[0]);
+  const cardW = (cv.parentElement.clientWidth || 800) - 32;
+  const maxH = Math.max(320, window.innerHeight - 290);
+  let W = Math.max(420, cardW), H = W*aspect;
+  if(H > maxH){ H = maxH; W = H/aspect; }
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
+  cv.style.width = W+"px"; cv.style.height = H+"px";
+  const g = cv.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
+  const mToPx = (mx,my)=>[(mx-b[0])/(b[2]-b[0])*W, (my-b[1])/(b[3]-b[1])*H];
+  const wToM  = (wx,wy)=>[tr.px[0]*wx+tr.px[1]*wy+tr.px[2], tr.py[0]*wx+tr.py[1]*wy+tr.py[2]];
+
+  if(MAP_IMG && MAP_IMG.complete && MAP_IMG.naturalWidth){ g.drawImage(MAP_IMG, 0, 0, W, H); }
+  else { g.fillStyle = "#0b1e5a"; g.fillRect(0,0,W,H); }
+
+  if(MAP_MODE === "spawns"){ renderSpawnGrid(g,W,H,b); return; }
+
+  g.fillStyle = "rgba(8,10,16,.30)"; g.fillRect(0,0,W,H);
+  const m = curMatch();
+  const pts = m.chests.filter(c=>c.x!=null);
+  for(const c of pts){ const [mx,my]=wToM(c.x,c.y); const [x,y]=mToPx(mx,my);
+    g.beginPath(); g.arc(x,y,4.5,0,7);
+    if(c.broken){ g.strokeStyle=C.gold; g.lineWidth=2; g.stroke(); }
+    else { g.fillStyle=C.gold; g.shadowColor=C.gold; g.shadowBlur=9; g.fill(); g.shadowBlur=0; } }
+  g.textAlign="center"; g.font='13px FN, Impact, sans-serif';
+  g.shadowColor="rgba(0,0,0,.9)"; g.shadowBlur=4;
+  for(const p of (MAP.pois||[])){ const [x,y]=mToPx(p.coords[0],p.coords[1]);
+    g.fillStyle="rgba(255,255,255,.85)"; g.beginPath(); g.arc(x,y,2,0,7); g.fill();
+    g.fillStyle=p.land?"rgba(210,216,230,.9)":"#ffffff";
+    g.fillText(p.name, x, y-7); }
+  g.shadowBlur=0;
+  $("#map-sub").textContent = `${pts.length} baús posicionados nesta partida · mapa v${MAP.version}`;
+  $("#map-legend").innerHTML = `<span class="lg"><i class="ds"></i> aberto</span><span class="lg"><i class="ds o"></i> quebrado</span>`;
+}
+
+function renderSpawnGrid(g,W,H,b){
+  const chests = MAP.chests || [];
+  const bw = b[2]-b[0], bh = b[3]-b[1];
+  const COLS = 9, ROWS = Math.max(1, Math.round(COLS * bh/bw));
+  const counts = Array.from({length:ROWS}, ()=>new Array(COLS).fill(0));
+  for(const c of chests){
+    const cx = Math.min(COLS-1, Math.max(0, Math.floor((c[0]-b[0])/bw*COLS)));
+    const cy = Math.min(ROWS-1, Math.max(0, Math.floor((c[1]-b[1])/bh*ROWS)));
+    counts[cy][cx]++;
+  }
+  const mx = Math.max(1, ...counts.flat());
+  const cellW = W/COLS, cellH = H/ROWS;
+  g.fillStyle = "rgba(8,10,16,.22)"; g.fillRect(0,0,W,H);
+  let redCells = 0;
+  const fontPx = Math.round(Math.min(cellW,cellH) * 0.4);
+  for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+    const n = counts[r][c], x = c*cellW, y = r*cellH, ratio = n/mx;
+    const [col,alpha] = heatColor(ratio);
+    if(col){ g.fillStyle = `rgba(${col},${alpha})`; g.fillRect(x,y,cellW,cellH); }
+    if(ratio >= 0.60 && n>0) redCells++;
+    g.strokeStyle = "rgba(255,255,255,.18)"; g.lineWidth = 1;
+    g.strokeRect(Math.round(x)+.5, Math.round(y)+.5, Math.round(cellW), Math.round(cellH));
+    if(n>0){
+      g.fillStyle = "#ffffff"; g.textAlign="center"; g.textBaseline="middle";
+      g.font = `${fontPx}px FN, Impact, sans-serif`;
+      g.shadowColor = "rgba(0,0,0,.92)"; g.shadowBlur = 5;
+      g.fillText(String(n), x+cellW/2, y+cellH/2+1);
+      g.shadowBlur = 0;
+    }
+  }
+  g.textBaseline = "alphabetic";
+  $("#map-sub").textContent = `${chests.length} baús no mapa · grade ${COLS}×${ROWS} · pouse no vermelho · mapa v${MAP.version}`;
+  $("#map-legend").innerHTML =
+    `<span class="lg"><i class="sq" style="background:#ff3034"></i> muitos baús</span>`+
+    `<span class="lg"><i class="sq" style="background:#ff7824"></i> médio</span>`+
+    `<span class="lg"><i class="sq" style="background:#ffc448"></i> bom</span>`+
+    `<span class="lg">${redCells} zona${redCells===1?"":"s"} quente${redCells===1?"":"s"}</span>`;
+}
+
+/* ---------- interação ---------- */
+document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{
+  try{ if("Notification" in window && Notification.permission==="default") Notification.requestPermission(); }catch(e){}
+  setPage(b.dataset.page);
+}));
+function toggleDetail(){
+  EXPANDED = !EXPANDED;
+  $("#detail-card").classList.toggle("open", EXPANDED);
+  if(EXPANDED) setTimeout(()=>$("#detail-card").scrollIntoView({behavior:"smooth", block:"start"}), 60);
+}
+$("#detail-toggle").addEventListener("click", toggleDetail);
+function setMapMode(mode){
+  MAP_MODE = mode;
+  document.querySelectorAll("#map-seg .seg-btn").forEach(x=>x.classList.toggle("active", x.dataset.mode===mode));
+  renderMap();
+}
+document.querySelectorAll("#map-seg .seg-btn").forEach(b=>b.addEventListener("click",()=>setMapMode(b.dataset.mode)));
+let _rz; window.addEventListener("resize",()=>{clearTimeout(_rz);_rz=setTimeout(()=>{if(PAGE==="map")renderMap();},150);});
+$("#folder-btn").addEventListener("click",async()=>{
+  const p = prompt("Caminho da pasta de replays (Demos):", DATA?.demosDir||"");
+  if(p){await fetch("/api/folder",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:p})}); SIG=""; load();}
+});
+
+/* ---------- Controle (Xbox / gamepad) ---------- */
+const GP_PAGES = ["last", "map", "dash", "event"];
+let gpPrev = [], gpOn = false;
+function gpTab(dir){ const i = GP_PAGES.indexOf(PAGE); setPage(GP_PAGES[(i+dir+GP_PAGES.length)%GP_PAGES.length]); }
+function gpAction(){
+  if(PAGE==="last") toggleDetail();
+  else if(PAGE==="map") setMapMode(MAP_MODE==="spawns" ? "last" : "spawns");
+  else if(PAGE==="event") evCyclePace(1);
+}
+function winCmd(action){ fetch("/api/window",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})}).catch(()=>{}); }
+
+function gpLoop(){
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  let gp = null; for(const p of pads){ if(p){ gp = p; break; } }
+  if(gp){
+    if(!gpOn){ gpOn = true; $("#gp-hint").classList.add("on"); }
+    const b = gp.buttons.map(x=>x.pressed);
+    // o controle é do sistema todo: se o foco está no Fortnite (ou em outra janela), o HUD ignora os botões
+    if(!document.hasFocus() || document.hidden){ gpPrev = b; requestAnimationFrame(gpLoop); return; }
+    const hit = i => b[i] && !gpPrev[i];
+    if(hit(5) || hit(15)) gpTab(1);       // RB / D-pad direita
+    if(hit(4) || hit(14)) gpTab(-1);      // LB / D-pad esquerda
+    if(hit(0)) gpAction();                // A
+    if(hit(6)) stepMatch(-1);             // LT: partida anterior
+    if(hit(7)) stepMatch(1);              // RT: próxima partida
+    if(hit(2) && SEL) selectMatch(DATA.matches.at(-1).id);  // X: volta pra última
+    if(hit(1)) winCmd("minimize");        // B
+    if(hit(3) || hit(9)) winCmd("close"); // Y / Start
+    const main = $(".main"); let dy = 0;
+    const ay = gp.axes[1] || 0;
+    if(Math.abs(ay) > 0.2) dy += ay * 26;
+    if(b[13]) dy += 18; if(b[12]) dy -= 18;
+    if(dy && main){ main.style.scrollBehavior = "auto"; main.scrollBy(0, dy); main.style.scrollBehavior = ""; }
+    const ry = gp.axes[3] || 0;           // stick direito -> lista detalhada
+    if(Math.abs(ry) > 0.2){ const db = $("#detail-body"); if(db && EXPANDED) db.scrollBy(0, ry*24); }
+    gpPrev = b;
+  } else if(gpOn){ gpOn = false; $("#gp-hint").classList.remove("on"); }
+  requestAnimationFrame(gpLoop);
+}
+window.addEventListener("keydown", e => {
+  if(PAGE !== "last" || e.target.closest?.("input,textarea")) return;
+  if(e.key === "ArrowLeft") stepMatch(-1);
+  else if(e.key === "ArrowRight") stepMatch(1);
+});
+window.addEventListener("gamepadconnected", () => { gpOn = true; $("#gp-hint").classList.add("on"); });
+requestAnimationFrame(gpLoop);
+
+if("Notification" in window && Notification.permission === "default"){
+  try{ Notification.requestPermission(); }catch(e){}
+}
+
+MAP_IMG = new Image();
+MAP_IMG.onload = () => { if(PAGE === "map") renderMap(); };
+MAP_IMG.src = "/mapimg.webp";
+
+// a fonte do Fortnite-like precisa carregar antes de desenhar o mapa
+document.fonts && document.fonts.load('20px "FN"').then(()=>{ if(DATA && PAGE==="map") renderMap(); });
+
+// abrir direto numa aba: http://127.0.0.1:8787/#event
+if(GP_PAGES.includes(location.hash.slice(1))){
+  PAGE = location.hash.slice(1);
+  document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active", x.dataset.page===PAGE));
+}
+load();
+setInterval(load, 3000);

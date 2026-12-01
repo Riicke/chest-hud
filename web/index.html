@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chest HUD — Fortnite</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- Icones SVG -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ic-chest" viewBox="0 0 24 24">
+    <path d="M3 10a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" fill="#8a6b3f"/>
+    <path d="M3 10a9 9 0 0 1 18 0v1H3z" fill="#5a9ae8"/>
+    <rect x="3" y="10.4" width="18" height="2.2" fill="#8a6b3f"/>
+    <rect x="6.6" y="6.2" width="1.8" height="13.6" fill="#ffc24d"/>
+    <rect x="15.6" y="6.2" width="1.8" height="13.6" fill="#ffc24d"/>
+    <rect x="10.6" y="10" width="2.8" height="4.2" rx="1" fill="#ffc24d" stroke="#7a560a" stroke-width=".5"/>
+  </symbol>
+  <symbol id="ic-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+  </symbol>
+  <symbol id="ic-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 9l6 6 6-6"/>
+  </symbol>
+</svg>
+
+<div class="bg" aria-hidden="true"><div class="rays"></div><div class="stripes"></div></div>
+
+<!-- Barra de abas (igual ao lobby: LB / RB trocam de aba) -->
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-ic" src="img/chest-big.webp" alt="">
+    <div class="brand-txt">CHEST <b>HUD</b></div>
+  </div>
+  <nav class="tabs">
+    <span class="kbd">LB</span>
+    <button class="tab active" data-page="last">Partidas</button>
+    <button class="tab" data-page="map">Mapa</button>
+    <button class="tab" data-page="dash">Carreira</button>
+    <button class="tab tab-event" data-page="event">Tesouro</button>
+    <span class="kbd">RB</span>
+  </nav>
+  <div class="top-right">
+    <div class="status"><i class="dot"></i><span id="status-text">conectando…</span></div>
+    <div class="currency" title="Baús no total"><img src="img/chest.png" alt=""><span id="chest-total">0</span></div>
+    <div class="profile"><img id="profile-img" alt=""><span id="player-name"></span></div>
+    <button class="icon-btn" id="folder-btn" title="Pasta de replays"><svg><use href="#ic-folder"/></svg></button>
+  </div>
+</header>
+
+<main class="main">
+  <!-- ÚLTIMA PARTIDA: o lobby -->
+  <section class="page" id="page-last">
+    <div class="lobby">
+      <aside class="match-card" id="match-card"></aside>
+      <div class="stage" id="stage"></div>
+      <aside class="stat-col" id="stat-col"></aside>
+      <div class="stage-note" id="stage-note"></div>
+      <div class="scroll-hint">HISTÓRICO E DETALHES <svg><use href="#ic-chevron"/></svg></div>
+    </div>
+
+    <div class="content">
+      <div class="panel" id="history-card"></div>
+      <div class="row2">
+        <div class="panel" id="overview-card"></div>
+        <div class="panel" id="squad-card"></div>
+      </div>
+      <div class="panel detail-card" id="detail-card">
+        <button class="detail-toggle" id="detail-toggle">
+          <span>LISTA DETALHADA DOS BAÚS</span><span class="btn-a">A</span>
+          <svg class="chev"><use href="#ic-chevron"/></svg>
+        </button>
+        <div class="detail-body" id="detail-body"></div>
+      </div>
+      <div class="row2" id="last-charts"></div>
+    </div>
+  </section>
+
+  <!-- MAPA -->
+  <section class="page hidden" id="page-map">
+    <div class="content">
+      <div class="page-head">
+        <div><h1>Mapa de Loot</h1><p id="map-sub" class="sub"></p></div>
+        <div class="seg" id="map-seg">
+          <button class="seg-btn active" data-mode="spawns">Baús no mapa</button>
+          <button class="seg-btn" data-mode="last">Esta partida</button>
+        </div>
+      </div>
+      <div class="panel map-card">
+        <canvas id="map-canvas"></canvas>
+        <div class="map-legend" id="map-legend"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CARREIRA -->
+  <section class="page hidden" id="page-dash">
+    <div class="content">
+      <div class="page-head">
+        <div><h1>Carreira</h1><p id="dash-sub" class="sub"></p></div>
+      </div>
+      <div class="kpi-grid" id="dash-kpis"></div>
+      <div class="kpi-grid" id="dash-kda"></div>
+      <div class="panel">
+        <h3>Armário <span class="h3-sub">skins que você usou</span></h3>
+        <div class="locker" id="locker"></div>
+      </div>
+      <div class="row2" id="dash-charts"></div>
+    </div>
+  </section>
+
+  <!-- CAÇA AO TESOURO (evento) -->
+  <section class="page hidden" id="page-event">
+    <div class="content">
+      <div class="ev-hero" id="ev-hero"></div>
+      <div class="kpi-grid" id="ev-kpis"></div>
+      <div class="row2">
+        <div class="panel" id="ev-hour"></div>
+        <div class="panel" id="ev-proj"></div>
+      </div>
+      <div class="panel" id="ev-real"></div>
+      <div class="panel">
+        <h3>Tesouros da temporada <span class="h3-sub" id="ev-found-sub"></span></h3>
+        <div class="ev-weeks" id="ev-weeks"></div>
+      </div>
+      <p class="ev-src" id="ev-src"></p>
+    </div>
+  </section>
+
+  <!-- sem partidas ainda: tutorial de como ligar os replays -->
+  <div class="empty hidden" id="empty-state"></div>
+</main>
+
+<!-- Dicas do controle (como a barra de baixo do Fortnite) -->
+<footer class="gp-bar" id="gp-hint">
+  <span><b class="gp lb">LB</b><b class="gp lb">RB</b>Abas</span>
+  <span><b class="gp lb">LT</b><b class="gp lb">RT</b>Partidas</span>
+  <span><b class="gp a">A</b>Ação</span>
+  <span><b class="gp b">B</b>Minimizar</span>
+  <span><b class="gp y">Y</b>Fechar</span>
+</footer>
+
+<script src="event.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
