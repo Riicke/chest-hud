@@ -3,7 +3,10 @@ updater.py - atualização automática do Chest HUD pelo GitHub Releases.
 
 - Só funciona na versão instalada (pasta com unins000.exe); rodando do código-fonte fica desligado.
 - Ao abrir o app: se existir uma versão mais nova, baixa o instalador e instala sozinho (silencioso).
-- Com o app aberto: confere de novo a cada 6 h e só avisa (a interface mostra o botão "Atualizar").
+- Com o app aberto: confere de novo a cada 2 h. Achou versão nova, instala sozinho assim que for seguro
+  (a janela do HUD não está na frente e nenhum replay está sendo analisado); até lá a interface mostra
+  o botão "Atualizar". O servidor fica ligado mesmo com a janela fechada, então sem isso a pessoa
+  só atualizaria depois de reiniciar o PC.
 - O instalador fecha o servidor, troca os arquivos e reabre o Chest HUD (parâmetro /UPDATE=1).
 """
 import hashlib
@@ -23,7 +26,8 @@ import i18n
 REPO = "Riicke/chest-hud"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 APP_DIR = Path(__file__).resolve().parent
-CHECK_EVERY = 6 * 3600
+CHECK_EVERY = 2 * 3600
+RETRY_EVERY = 5 * 60     # versão nova esperando um momento seguro pra instalar
 UA = "chest-hud-updater"
 ASSET_RE = re.compile(r"^ChestHUD_Setup_.*\.exe$", re.I)
 # hosts de onde o instalador pode vir (o GitHub redireciona o download para o CDN dele)
@@ -143,18 +147,32 @@ def _apply():
         _set(state="error", error=str(e)[:160])
 
 
-def start():
-    """Ao abrir: checa e, se tiver versão nova, já atualiza. Depois só checa e avisa a cada 6 h."""
+def start(can_apply=None):
+    """Ao abrir: checa e, se tiver versão nova, já atualiza. Com o app aberto: checa a cada 2 h e instala
+    quando can_apply() disser que é um bom momento (sem atrapalhar quem está olhando o HUD)."""
     if not installed():
         return
+
+    def safe():
+        try:
+            return can_apply is None or bool(can_apply())
+        except Exception:
+            return False
 
     def loop():
         time.sleep(3)
         if check():
             apply()
+        last = time.time()
         while True:
-            time.sleep(CHECK_EVERY)
-            if state["state"] not in ("downloading", "installing"):
+            time.sleep(RETRY_EVERY)
+            if state["state"] in ("downloading", "installing"):
+                continue
+            if time.time() - last >= CHECK_EVERY:
+                last = time.time()
                 check()
+            if state["state"] == "available" and safe():
+                print("[update] versão nova e app ocioso: atualizando")
+                apply()
 
     threading.Thread(target=loop, daemon=True, name="update-check").start()

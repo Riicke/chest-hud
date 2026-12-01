@@ -37,7 +37,8 @@ Não precisa instalar Python nem .NET: vai tudo dentro do instalador (~40 MB).
 
 **Atualizações são automáticas** (a partir da 1.0.1): ao abrir, o Chest HUD confere a última
 versão aqui no GitHub e, se tiver uma nova, baixa e instala sozinho em poucos segundos. Com o
-app aberto, ele confere de novo a cada 6 horas e mostra o botão **ATUALIZAR** no topo.
+app aberto, ele confere de novo a cada 2 horas e instala sozinho quando você não está olhando o HUD
+(por exemplo, durante a partida); até lá aparece o botão **ATUALIZAR** no topo.
 Requer Windows 10/11 64 bits e Chrome ou Edge (o Edge já vem no Windows).
 
 ### "O Windows protegeu o computador" — é vírus?

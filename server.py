@@ -145,6 +145,21 @@ def _find_hud_windows():
     return u, found
 
 
+def _hud_in_front():
+    """A janela do HUD é a que está em primeiro plano (a pessoa está olhando pra ela)?"""
+    if os.name != "nt":
+        return False
+    u, found = _find_hud_windows()
+    return u.GetForegroundWindow() in found
+
+
+def _can_update_now():
+    """Bom momento pra atualizar sozinho: ninguém olhando o HUD e nada sendo analisado."""
+    busy = (_watcher.progress is not None or _status.get("upgrading")
+            or _status["text"].startswith(i18n.t("analisando", "analyzing")))
+    return not busy and not _hud_in_front()
+
+
 GAME_EXE_PREFIX = ("fortniteclient-win64-shipping",)   # FortniteClient-Win64-Shipping(.exe / _EAC / _BE)
 
 
@@ -450,7 +465,7 @@ def open_app_window(url):
 def main(open_browser=True):
     skins.start()
     _watcher.start()
-    updater.start()          # versão instalada: atualiza sozinho pelo GitHub Releases
+    updater.start(_can_update_now)   # versão instalada: atualiza sozinho pelo GitHub Releases
     ranking.start(_snapshot) # ranking online de média de baús
     threading.Thread(target=_upgrade_history, daemon=True, name="upgrade").start()
     httpd = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)

@@ -62,7 +62,9 @@ let BOOT_VER = null, UPDATING = null;
 function handleUpdate(d){
   if(BOOT_VER === null) BOOT_VER = d.version || "";
   else if(d.version && d.version !== BOOT_VER){ location.reload(); return true; }   // voltou na versão nova
-  $(".brand").title = `Chest HUD ${d.version && d.version !== "dev" ? "v" + d.version : t("(código-fonte)")}`;
+  const ver = d.version && d.version !== "dev" ? "v" + d.version : t("(código-fonte)");
+  $(".brand").title = `Chest HUD ${ver}`;
+  $("#brand-ver").textContent = ver;
   const u = d.update || {}, pill = $("#upd-pill");
   const show = u.state === "available" || u.state === "error";
   pill.classList.toggle("hidden", !show);
