@@ -20,6 +20,7 @@ import urllib.error
 import urllib.request
 
 import core
+import i18n
 
 BASE = os.environ.get("CHESTHUD_RANKING_URL", "https://srv1577292.hstgr.cloud/chest-hud/api/v1")
 STATE_FILE = core.DATA_DIR / "ranking.json"
@@ -55,6 +56,23 @@ def mode_of(playlist):
         if k in p:
             return v
     return "other"
+
+
+# mensagens do servidor do ranking (ele responde em português) -> inglês
+_EN_ERRORS = {
+    "conta invalida": "invalid account", "lote invalido": "invalid batch", "nick invalido": "invalid nickname",
+    "muitas contas novas deste IP": "too many new accounts from this IP",
+    "conta registrada por outra instalacao": "account registered by another installation",
+    "conta bloqueada": "account blocked", "muitas leituras": "too many requests",
+    "filtro invalido": "invalid filter", "nao encontrado": "not found",
+    "muitos envios, tente mais tarde": "too many uploads, try again later",
+    "tamanho invalido": "invalid size", "json invalido": "invalid json", "erro interno": "server error",
+    "sem conexão": "no connection", "sem conexão com o ranking": "can't reach the ranking",
+}
+
+
+def _err(msg):
+    return _EN_ERRORS.get(msg, msg) if i18n.LANG == "en" else msg
 
 
 def _http(method, path, body=None, timeout=15):
@@ -118,10 +136,10 @@ def _sync():
                                                   "skin": skin, "matches": chunk})
             if code == 403:
                 status["blocked"].append(pid)
-                status["error"] = res.get("error") or "conta bloqueada"
+                status["error"] = _err(res.get("error") or "conta bloqueada")
                 break
             if code != 200:
-                status["error"] = res.get("error") or f"HTTP {code}"
+                status["error"] = _err(res.get("error") or f"HTTP {code}")
                 status["state"] = "error"
                 return False
             done = set(res.get("accepted", [])) | set(res.get("duplicate", [])) | set(res.get("rejected", {}))
@@ -143,7 +161,7 @@ def _worker():
             try:
                 wait = 1800 if _sync() else 300   # erro de rede: tenta de novo em 5 min
             except Exception as e:
-                status["state"], status["error"] = "error", "sem conexão com o ranking"
+                status["state"], status["error"] = "error", _err("sem conexão com o ranking")
                 print("[ranking]", e)
                 wait = 300
         else:
@@ -178,9 +196,9 @@ def set_enabled(on):
             try:
                 code, res = _http("POST", "/leave", {"pid": pid, "key": _state["key"]})
                 if code != 200:
-                    errors.append(res.get("error") or f"HTTP {code}")
+                    errors.append(_err(res.get("error") or f"HTTP {code}"))
             except Exception:
-                errors.append("sem conexão")
+                errors.append(_err("sem conexão"))
         if not errors:
             _sent.clear()          # se religar, envia tudo de novo
         status["state"] = "off"
@@ -205,6 +223,6 @@ def get(mode, period):
     me = pid_of(last["epicId"]) if last else (mine[0] if mine else "")
     code, res = _http("GET", f"/ranking?mode={mode}&period={period}&me={me}", timeout=10)
     if code != 200:
-        raise RuntimeError(res.get("error") or f"HTTP {code}")
+        raise RuntimeError(_err(res.get("error") or f"HTTP {code}"))
     _cache[k] = (time.time(), res)
     return res

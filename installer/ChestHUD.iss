@@ -33,23 +33,42 @@ ArchitecturesInstallIn64BitMode=x64
 WizardStyle=modern
 ShowLanguageDialog=no
 
+; idioma pelo do Windows: português no Windows em português, inglês nos outros (o 1º da lista é o padrão)
 [Languages]
+Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
+[CustomMessages]
+en.DesktopIcon=Create a desktop icon
+ptbr.DesktopIcon=Criar ícone na Área de Trabalho
+en.OpenApp=Open Chest HUD
+ptbr.OpenApp=Abrir o Chest HUD
+en.VirusTitle=Don't worry: this is not a virus
+ptbr.VirusTitle=Fique tranquilo: isso não é vírus
+en.VirusSub=Why Windows showed a blue warning before opening this installer.
+ptbr.VirusSub=Por que o Windows mostrou um aviso azul antes de abrir este instalador.
+en.VirusText=Windows shows this warning for every new program without a paid digital certificate ("Unknown publisher"). Chest HUD is free and open source: it only reads the Fortnite replays on your PC, doesn't touch the game files, doesn't ask for a login and doesn't send your data. If an antivirus complains, it's for the same reason.
+ptbr.VirusText=O Windows mostra esse aviso para todo programa novo que não tem certificado digital pago ("Editor desconhecido"). O Chest HUD é gratuito e de código aberto: ele só lê os replays do Fortnite no seu PC, não mexe nos arquivos do jogo, não pede login e não envia seus dados. Se algum antivírus reclamar, é pelo mesmo motivo.
+en.VirusLink=Check the source code: github.com/Riicke/chest-hud
+ptbr.VirusLink=Confira o código-fonte: github.com/Riicke/chest-hud
+en.VirusImage=smartscreen_en.bmp
+ptbr.VirusImage=smartscreen.bmp
+
 [Tasks]
-Name: "desktopicon"; Description: "Criar ícone na Área de Trabalho"
+Name: "desktopicon"; Description: "{cm:DesktopIcon}"
 
 [Files]
 Source: "..\build\app\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; imagem da página "isso não é vírus" (só usada durante a instalação)
 Source: "art\smartscreen.bmp"; Flags: dontcopy
+Source: "art\smartscreen_en.bmp"; Flags: dontcopy
 
 [Icons]
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\Chest HUD.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\Chest HUD.exe"; WorkingDir: "{app}"
 
 [Run]
-Filename: "{app}\Chest HUD.exe"; Description: "Abrir o Chest HUD"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\Chest HUD.exe"; Description: "{cm:OpenApp}"; Flags: postinstall nowait skipifsilent
 ; atualização automática (o app roda este instalador com /VERYSILENT /UPDATE=1): reabre o servidor sem abrir outra janela
 Filename: "{app}\Chest HUD.exe"; Parameters: "--no-window"; Flags: nowait; Check: IsAutoUpdate
 
@@ -83,13 +102,12 @@ var
   Img: TBitmapImage;
   Txt, Lnk: TNewStaticText;
 begin
-  Page := CreateCustomPage(wpWelcome, 'Fique tranquilo: isso não é vírus',
-    'Por que o Windows mostrou um aviso azul antes de abrir este instalador.');
+  Page := CreateCustomPage(wpWelcome, CustomMessage('VirusTitle'), CustomMessage('VirusSub'));
 
-  ExtractTemporaryFile('smartscreen.bmp');
+  ExtractTemporaryFile(CustomMessage('VirusImage'));
   Img := TBitmapImage.Create(Page);
   Img.Parent := Page.Surface;
-  Img.Bitmap.LoadFromFile(ExpandConstant('{tmp}\smartscreen.bmp'));
+  Img.Bitmap.LoadFromFile(ExpandConstant('{tmp}\') + CustomMessage('VirusImage'));
   Img.Stretch := True;
   Img.Left := 0;
   Img.Top := 0;
@@ -104,17 +122,13 @@ begin
   Txt.Top := Img.Top + Img.Height + ScaleY(10);
   Txt.Width := Page.SurfaceWidth;
   Txt.Height := ScaleY(64);
-  Txt.Caption :=
-    'O Windows mostra esse aviso para todo programa novo que não tem certificado digital pago ' +
-    '("Editor desconhecido"). O Chest HUD é gratuito e de código aberto: ele só lê os replays do ' +
-    'Fortnite no seu PC, não mexe nos arquivos do jogo, não pede login e não envia seus dados. ' +
-    'Se algum antivírus reclamar, é pelo mesmo motivo.';
+  Txt.Caption := CustomMessage('VirusText');
 
   Lnk := TNewStaticText.Create(Page);
   Lnk.Parent := Page.Surface;
   Lnk.Left := 0;
   Lnk.Top := Txt.Top + Txt.Height + ScaleY(4);
-  Lnk.Caption := 'Confira o código-fonte: github.com/Riicke/chest-hud';
+  Lnk.Caption := CustomMessage('VirusLink');
   Lnk.Font.Color := clBlue;
   Lnk.Font.Style := [fsUnderline];
   Lnk.Cursor := crHand;

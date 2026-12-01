@@ -18,18 +18,21 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+import i18n
+
 LOCALAPPDATA = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
 APPDATA = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
 LOG_DIR = LOCALAPPDATA / "FortniteGame" / "Saved" / "Logs"
 DATA_DIR = APPDATA / "chest-hud"
 SKIN_DIR = DATA_DIR / "skins"
 INDEX_FILE = DATA_DIR / "skinlog.json"
-INFO_FILE = SKIN_DIR / "info.json"
+# nomes dos trajes no idioma do app (as imagens são as mesmas pros dois)
+INFO_FILE = SKIN_DIR / ("info_en.json" if i18n.LANG == "en" else "info.json")
 
 DEFAULT_SKIN = "cid_001_athena_commando_f_default"
 # trajes "de carregamento" que o jogo loga antes do traje real
 PLACEHOLDERS = {"cid_tackygoofiness", "cid_random"}
-API_URL = "https://fortnite-api.com/v2/cosmetics/br/{id}?language=pt-BR"
+API_URL = "https://fortnite-api.com/v2/cosmetics/br/{id}?language=" + ("en" if i18n.LANG == "en" else "pt-BR")
 IMG_URL = "https://fortnite-api.com/images/cosmetics/br/{id}/{kind}.png"
 UA = "chest-hud/1.0 (uso pessoal)"
 KINDS = ("featured", "icon", "smallicon")

@@ -11,7 +11,7 @@ if (Test-Path $app) { Remove-Item $app -Recurse -Force }
 New-Item -ItemType Directory -Force $app | Out-Null
 
 # 1) código do app + interface (sem app.py antigo, sem .bat de desenvolvimento)
-"server.py", "core.py", "skins.py", "updater.py", "ranking.py" | ForEach-Object { Copy-Item (Join-Path $root $_) $app }
+"server.py", "core.py", "skins.py", "updater.py", "ranking.py", "i18n.py" | ForEach-Object { Copy-Item (Join-Path $root $_) $app }
 # versão instalada (o atualizador compara com a última release do GitHub)
 Set-Content -Encoding ascii (Join-Path $app "version.txt") $Version
 Copy-Item (Join-Path $root "web") (Join-Path $app "web") -Recurse
@@ -51,7 +51,7 @@ Write-Host ("== pacote: {0:N1} MB" -f $mb)
 
 # 5) instalador (a imagem do aviso do Windows é gerada a partir de installer\art\smartscreen.html)
 Write-Host "== instalador"
-if (-not (Test-Path (Join-Path $PSScriptRoot "art\smartscreen.bmp"))) {
+if (-not (Test-Path (Join-Path $PSScriptRoot "art\smartscreen.bmp")) -or -not (Test-Path (Join-Path $PSScriptRoot "art\smartscreen_en.bmp"))) {
   & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "art\render.ps1")
 }
 & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVer=$Version" (Join-Path $PSScriptRoot "ChestHUD.iss")

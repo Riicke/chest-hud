@@ -12,6 +12,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import i18n
 import skins
 
 APP_DIR = Path(__file__).resolve().parent
@@ -31,60 +32,88 @@ POLL_SECONDS = 3          # de quanto em quanto tempo olhamos a pasta
 SETTLE_SECONDS = 3        # espera o replay recem-finalizado assentar antes de ler
 
 # ----------------------------------------------------------------------- #
-# Traducoes
+# Traducoes (pt / en, pelo idioma do Windows: i18n.py)
 # ----------------------------------------------------------------------- #
-KIND_PT = {"chest": "Cofre", "rare-chest": "Cofre raro", "buried-chest": "Cofre enterrado",
-           "sprite-chest": "Cofre de espirito", "poster-chest": "Cofre de cartaz",
-           "other-chest": "Outro cofre"}
-PLAYLIST_PT = {"Playlist_NoBuildBR_Squad": "Sem Construcao - Quarteto",
-               "Playlist_NoBuildBR_Duo": "Sem Construcao - Dupla",
-               "Playlist_NoBuildBR_Solo": "Sem Construcao - Solo",
-               "Playlist_DefaultSquad": "Construcao - Quarteto",
-               "Playlist_DefaultDuo": "Construcao - Dupla",
-               "Playlist_DefaultSolo": "Construcao - Solo"}
+_KIND = {"chest": ("Cofre", "Chest"), "rare-chest": ("Cofre raro", "Rare chest"),
+         "buried-chest": ("Cofre enterrado", "Buried chest"), "sprite-chest": ("Cofre de espirito", "Sprite chest"),
+         "poster-chest": ("Cofre de cartaz", "Poster chest"), "other-chest": ("Outro cofre", "Other chest")}
+_PLAYLIST = {"Playlist_NoBuildBR_Squad": ("Sem Construcao - Quarteto", "Zero Build - Squads"),
+             "Playlist_NoBuildBR_Duo": ("Sem Construcao - Dupla", "Zero Build - Duos"),
+             "Playlist_NoBuildBR_Solo": ("Sem Construcao - Solo", "Zero Build - Solo"),
+             "Playlist_DefaultSquad": ("Construcao - Quarteto", "Build - Squads"),
+             "Playlist_DefaultDuo": ("Construcao - Dupla", "Build - Duos"),
+             "Playlist_DefaultSolo": ("Construcao - Solo", "Build - Solo")}
+_RARITY = {"C": ("Comum", "Common"), "UC": ("Incomum", "Uncommon"), "R": ("Raro", "Rare"),
+           "VR": ("Epico", "Epic"), "SR": ("Lendario", "Legendary"), "X": ("Exotico", "Exotic")}
+_AMMO = {"BulletsLight": ("Municao leve", "Light ammo"), "BulletsMedium": ("Municao media", "Medium ammo"),
+         "BulletsHeavy": ("Municao pesada", "Heavy ammo"), "Shells": ("Cartuchos de escopeta", "Shells"),
+         "Rockets": ("Foguetes", "Rockets")}
+_ITEM_NAMES = {
+    "Pistol_Scavenger": ("Pistola improvisada", "Scavenger Pistol"),
+    "Pistol_Machine": ("Pistola automatica", "Machine Pistol"),
+    "Pistol_CorePistol": ("Pistola", "Pistol"),
+    "Pistol_Flintlock": ("Pistola de pederneira", "Flintlock Pistol"),
+    "Assault_Flintlock": ("Fuzil de pederneira", "Flintlock Rifle"),
+    "Assault_Heavy_Recoil": ("Fuzil pesado", "Heavy Assault Rifle"),
+    "Assault_Chrono_Pan_Rifle": ("Fuzil de assalto", "Assault Rifle"),
+    "Shotgun_Break_Flintlock": ("Escopeta de pederneira", "Flintlock Shotgun"),
+    "Shotgun_Pump_FirePetal": ("Escopeta de bombeamento", "Pump Shotgun"),
+    "Shotgun_Auto_Paprika_HS": ("Escopeta automatica", "Auto Shotgun"),
+    "Shotgun_Swing": ("Escopeta", "Shotgun"),
+    "Delilah_Slingshot_HarmlessThrift": ("Estilingue", "Slingshot"),
+    "WharfShaft_Launcher": ("Lancador de foguetes", "Rocket Launcher"),
+    "DragonCart_LightningGun": ("Arma de raio", "Lightning Gun"),
+    "ZiplineDeployer": ("Tirolesa portatil", "Zipline Deployer"),
+    "RelicExtractor_Consumable": ("Extrator de reliquia (evento)", "Relic Extractor (event)"),
+    "Paprika_ShieldSmall": ("Mini-escudo", "Small Shield Potion"),
+    "Paprika_ShieldPot": ("Pocao de escudo", "Shield Potion"),
+    "Paprika_MedBox": ("Maleta medica", "Med Kit"),
+    "Paprika_Bandage": ("Bandagem", "Bandage"),
+    "Consumable_MeatOnStick": ("Carne no espeto (cura)", "Meat on a Stick (heal)"),
+    "Consumable_ShreddingJune": ("Consumivel de cura", "Healing item"),
+    "Stimpulse": ("Estimulante", "Stim"),
+    "AgileChug": ("Chug Splash", "Chug Splash"),
+    "PortaShackGrenade": ("Granada porta-abrigo", "Port-a-Shack Grenade"),
+    "TeaCake_TeamHealing": ("Bolo de cura em equipe", "Team Healing Cake"),
+    "PurpleStuff": ("Pocao roxa (Slurp)", "Purple potion (Slurp)"),
+    "PurpleDrool": ("Pocao roxa", "Purple potion"),
+    "SilverBlazer_Mini": ("Pocao (mini)", "Potion (mini)"),
+    "GrandmaVibes": ("Item de cura", "Healing item"),
+    "GraftedCrunchy": ("Arma", "Weapon"),
+    "Keycard": ("Cartao-chave", "Keycard"),
+    "BoostSevenSlider": ("Item de mobilidade", "Mobility item"),
+    "Apple": ("Maca", "Apple"), "Pepper": ("Pimenta", "Pepper"), "Bush": ("Arbusto (disfarce)", "Bush (disguise)")}
+
+
+def _pick(table):
+    """{chave: (pt, en)} -> {chave: texto no idioma do app}."""
+    i = 1 if i18n.LANG == "en" else 0
+    return {k: v[i] for k, v in table.items()}
+
+
+KIND_NAMES, PLAYLIST_NAMES, RARITY = _pick(_KIND), _pick(_PLAYLIST), _pick(_RARITY)
+AMMO, ITEM_NAMES = _pick(_AMMO), _pick(_ITEM_NAMES)
 
 
 def friendly_playlist(p):
-    return "-" if not p else PLAYLIST_PT.get(p, p.replace("Playlist_", "").replace("_", " "))
-
-
-RARITY = {"C": "Comum", "UC": "Incomum", "R": "Raro", "VR": "Epico", "SR": "Lendario", "X": "Exotico"}
-AMMO = {"BulletsLight": "Municao leve", "BulletsMedium": "Municao media",
-        "BulletsHeavy": "Municao pesada", "Shells": "Cartuchos de escopeta", "Rockets": "Foguetes"}
-ITEM_NAMES = {
-    "Pistol_Scavenger": "Pistola improvisada", "Pistol_Machine": "Pistola automatica",
-    "Pistol_CorePistol": "Pistola", "Pistol_Flintlock": "Pistola de pederneira",
-    "Assault_Flintlock": "Fuzil de pederneira", "Assault_Heavy_Recoil": "Fuzil pesado",
-    "Assault_Chrono_Pan_Rifle": "Fuzil de assalto", "Shotgun_Break_Flintlock": "Escopeta de pederneira",
-    "Shotgun_Pump_FirePetal": "Escopeta de bombeamento", "Shotgun_Auto_Paprika_HS": "Escopeta automatica",
-    "Shotgun_Swing": "Escopeta", "Delilah_Slingshot_HarmlessThrift": "Estilingue",
-    "WharfShaft_Launcher": "Lancador de foguetes", "DragonCart_LightningGun": "Arma de raio",
-    "ZiplineDeployer": "Tirolesa portatil", "RelicExtractor_Consumable": "Extrator de reliquia (evento)",
-    "Paprika_ShieldSmall": "Mini-escudo", "Paprika_ShieldPot": "Pocao de escudo",
-    "Paprika_MedBox": "Maleta medica", "Paprika_Bandage": "Bandagem",
-    "Consumable_MeatOnStick": "Carne no espeto (cura)", "Consumable_ShreddingJune": "Consumivel de cura",
-    "Stimpulse": "Estimulante", "AgileChug": "Chug Splash", "PortaShackGrenade": "Granada porta-abrigo",
-    "TeaCake_TeamHealing": "Bolo de cura em equipe", "PurpleStuff": "Pocao roxa (Slurp)",
-    "PurpleDrool": "Pocao roxa", "SilverBlazer_Mini": "Pocao (mini)", "GrandmaVibes": "Item de cura",
-    "GraftedCrunchy": "Arma", "Keycard": "Cartao-chave", "BoostSevenSlider": "Item de mobilidade",
-    "Apple": "Maca", "Pepper": "Pimenta", "Bush": "Arbusto (disfarce)"}
+    return "-" if not p else PLAYLIST_NAMES.get(p, p.replace("Playlist_", "").replace("_", " "))
 
 
 def friendly_item(name):
-    """Devolve (nome_pt, raridade_pt|None)."""
+    """Devolve (nome, raridade|None, código da raridade|None), no idioma do app."""
     if not name:
-        return "", None
+        return "", None, None
     raw = name
     if "AmmoData" in raw or raw.endswith("Rockets"):
         for k, v in AMMO.items():
             if k in raw:
-                return v, None
-        return "Municao", None
+                return v, None, None
+        return i18n.t("Municao", "Ammo"), None, None
     core = raw
     for pre in ("WID_", "AGID_", "CID_", "TD_", "G_"):
         if core.startswith(pre):
             core = core[len(pre):]
-    rarity = next((RARITY[t] for t in core.split("_") if t in RARITY), None)
+    code = next((t for t in core.split("_") if t in RARITY), None)
     base = next((v for k, v in ITEM_NAMES.items() if k in core), None)
     if base is None:
         cl = core
@@ -92,7 +121,7 @@ def friendly_item(name):
                      "_Mini", "_VR", "_SR", "_UC", "_R", "_C", "_X", "_A"):
             cl = cl.replace(junk, "")
         base = cl.replace("_", " ").strip() or raw
-    return base, rarity
+    return base, RARITY.get(code), code
 
 
 def loot_category(name):
@@ -220,20 +249,20 @@ class Watcher(threading.Thread):
             try:
                 self._scan(first)
             except Exception as e:
-                self.on_status(f"erro no scan: {e}")
+                self.on_status(i18n.t(f"erro no scan: {e}", f"scan error: {e}"))
             first = False
             self._stop.wait(POLL_SECONDS)
 
     def _scan(self, first):
         if not self.demos_dir.exists():
-            self.on_status("pasta de replays nao encontrada")
+            self.on_status(i18n.t("pasta de replays nao encontrada", "replay folder not found"))
             return
         files = sorted(self.demos_dir.glob("*.replay"), key=lambda p: p.stat().st_mtime)
         now = time.time()
         pending = [p for p in files if self.file_key(p) not in self.processed]
         if first and pending:
             self.progress = {"done": 0, "total": len(pending), "fresh": not self.processed}
-            self.on_status(f"carregando historico ({len(pending)} replays)...")
+            self.on_status(i18n.t(f"carregando historico ({len(pending)} replays)...", f"loading history ({len(pending)} replays)..."))
         try:
             self._scan_pending(pending, first, now)
         finally:
@@ -257,7 +286,7 @@ class Watcher(threading.Thread):
             if age < SETTLE_SECONDS:
                 continue                       # recem-finalizado: deixa assentar uns segundos
             if not first:
-                self.on_status(f"analisando {p.name} ...")
+                self.on_status(i18n.t(f"analisando {p.name} ...", f"analyzing {p.name} ..."))
             res = analyze_replay(p)            # analise pesada (so' quando a partida acabou)
             st = res.get("status")
             if st == "ok":
@@ -270,7 +299,7 @@ class Watcher(threading.Thread):
             if first and pending:
                 if self.progress:
                     self.progress["done"] = idx + 1
-                self.on_status(f"carregando historico ({idx + 1}/{len(pending)})...")
+                self.on_status(i18n.t(f"carregando historico ({idx + 1}/{len(pending)})...", f"loading history ({idx + 1}/{len(pending)})..."))
 
 
 # ----------------------------------------------------------------------- #
@@ -281,10 +310,10 @@ def build_match(m):
     for c in sorted(m.get("chests", []), key=lambda c: c.get("timeSeconds", 0)):
         loot = []
         for it in c.get("items", []):
-            nm, rar = friendly_item(it)
-            loot.append({"name": nm, "rarity": rar, "cat": loot_category(it)})
+            nm, rar, code = friendly_item(it)
+            loot.append({"name": nm, "rarity": rar, "rar": code, "cat": loot_category(it)})
         chests.append({"t": round(c.get("timeSeconds", 0), 1),
-                       "kind": KIND_PT.get(c.get("kind"), c.get("kind")),
+                       "kind": KIND_NAMES.get(c.get("kind"), c.get("kind")), "kindId": c.get("kind"),
                        "broken": bool(c.get("destroyed")), "loot": loot,
                        "x": c.get("x"), "y": c.get("y")})
     t0 = match_when(m).timestamp()
@@ -374,6 +403,6 @@ def build_payload(matches, status, demos_dir):
         ids.update(t.get("skin") for t in b["mates"])
     ids.discard(None)
     skins.want(ids)
-    return {"player": player, "status": status, "demosDir": str(demos_dir),
+    return {"player": player, "status": status, "demosDir": str(demos_dir), "lang": i18n.LANG,
             "matches": built, "skinInfo": skins.infos(ids),
             "skinDefault": skins.DEFAULT_SKIN, "skinVersion": skins.version}

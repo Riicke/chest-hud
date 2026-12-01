@@ -1,8 +1,7 @@
 "use strict";
 const C = {gold:"#ffe03a", green:"#7be35a", red:"#ff5a5a", blue:"#5cc1ff",
           purple:"#c77dff", teal:"#3fe0d0", muted:"#a9c6f5"};
-const RAR_COL = {Comum:"#c9d2de", Incomum:"#8be36a", Raro:"#6cc0ff", Epico:"#cf8cff",
-                 Lendario:"#ffb35c", Exotico:"#6fe8de"};
+const RAR_COL = {C:"#c9d2de", UC:"#8be36a", R:"#6cc0ff", VR:"#cf8cff", SR:"#ffb35c", X:"#6fe8de"};   // por código de raridade
 // cor de fundo por raridade (quando a série não traz cores próprias)
 const RARITY_BG = {common:["#8a99aa","#3b4652"], uncommon:["#7ed321","#2b6b0f"], rare:["#4fb4ff","#173f8a"],
   epic:["#c46cff","#47167a"], legendary:["#f0952a","#7a330c"], mythic:["#f5d24a","#8b6a12"], exotic:["#64e4f0","#18607a"],
@@ -25,7 +24,7 @@ function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt
 
 /* ---------- KDA ---------- */
 const kdaText = (k, d, a, ok) => ok ? `${k ?? 0} / ${d ?? 0} / ${a == null ? "–" : a}` : null;
-const kdRatio = (k, d) => (d ? (k||0)/d : (k||0)).toFixed(2).replace(".", ",");
+const kdRatio = (k, d) => (d ? (k||0)/d : (k||0)).toFixed(2).replace(".", DEC);
 
 /* ---------- skins ---------- */
 const skinUrl = (id, kind="featured") => `/skin/${id || DATA.skinDefault}/${kind}.png`;
@@ -63,14 +62,14 @@ let BOOT_VER = null, UPDATING = null;
 function handleUpdate(d){
   if(BOOT_VER === null) BOOT_VER = d.version || "";
   else if(d.version && d.version !== BOOT_VER){ location.reload(); return true; }   // voltou na versão nova
-  $(".brand").title = `Chest HUD ${d.version && d.version !== "dev" ? "v" + d.version : "(código-fonte)"}`;
+  $(".brand").title = `Chest HUD ${d.version && d.version !== "dev" ? "v" + d.version : t("(código-fonte)")}`;
   const u = d.update || {}, pill = $("#upd-pill");
   const show = u.state === "available" || u.state === "error";
   pill.classList.toggle("hidden", !show);
   pill.classList.toggle("err", u.state === "error");
-  if(u.state === "available") pill.innerHTML = `<span>Nova versão ${esc(u.latest)}</span><b>ATUALIZAR</b>`;
-  if(u.state === "error") pill.innerHTML = `<span>Atualização falhou</span><b>TENTAR DE NOVO</b>`;
-  pill.title = u.state === "error" ? (u.error || "") : `Você está na ${u.current}. Atualiza em segundos e reabre sozinho.`;
+  if(u.state === "available") pill.innerHTML = t("<span>Nova versão {0}</span><b>ATUALIZAR</b>", esc(u.latest));
+  if(u.state === "error") pill.innerHTML = t("<span>Atualização falhou</span><b>TENTAR DE NOVO</b>");
+  pill.title = u.state === "error" ? (u.error || "") : t("Você está na {0}. Atualiza em segundos e reabre sozinho.", u.current);
   UPDATING = (u.state === "downloading" || u.state === "installing") ? u : null;
   showUpdOverlay(UPDATING);
   return false;
@@ -80,14 +79,14 @@ function showUpdOverlay(u){
   ov.classList.toggle("hidden", !u);
   if(!u) return;
   const pct = u.state === "downloading" ? (u.progress || 0) : 100;
-  const msg = {downloading: `Baixando… ${pct}%`, installing: "Instalando…", restarting: "Reiniciando o Chest HUD…"}[u.state] || "";
+  const msg = {downloading: t("Baixando… {0}%", pct), installing: t("Instalando…"), restarting: t("Reiniciando o Chest HUD…")}[u.state] || "";
   ov.innerHTML = `<div class="upd-box">
     <img src="img/chest-big.webp" alt="">
-    <h2>Atualizando o Chest HUD</h2>
+    <h2>${t("Atualizando o Chest HUD")}</h2>
     <p class="upd-ver">${esc(u.current || "")} <span>→</span> <b>${esc(u.latest || "")}</b></p>
     <div class="ld-bar"><i style="width:${Math.max(3, pct)}%"></i></div>
     <p class="upd-msg">${msg}</p>
-    <p class="ld-note">Não feche esta janela — ela volta sozinha em alguns segundos.</p></div>`;
+    <p class="ld-note">${t("Não feche esta janela — ela volta sozinha em alguns segundos.")}</p></div>`;
 }
 $("#upd-pill").addEventListener("click", async () => {
   try{ await fetch("/api/update", {method: "POST"}); }catch(e){}
@@ -101,8 +100,8 @@ function onNewMatch(m){
   $(".main").scrollTo({top:0});
   try{
     if("Notification" in window && Notification.permission === "granted"){
-      const n = new Notification("Chest HUD — partida analisada", {
-        body:`${total} baús  •  ${total-broken} abertos, ${broken} quebrados`, icon:skinUrl(m.skin,"smallicon")});
+      const n = new Notification(t("Chest HUD — partida analisada"), {
+        body:t("{0} baús  •  {1} abertos, {2} quebrados", total, total-broken, broken), icon:skinUrl(m.skin,"smallicon")});
       n.onclick = () => { window.focus(); n.close(); };
     }
   }catch(e){}
@@ -111,10 +110,10 @@ function onNewMatch(m){
 
 function renderStatus(){
   const st = DATA.status || "";
-  $(".status").classList.toggle("live", st.startsWith("vigiando") || st.startsWith("carregando") || st.includes("analis"));
+  $(".status").classList.toggle("live", /^(vigiando|carregando|watching|loading)/.test(st) || /analis|analyz/.test(st));
   $("#status-text").textContent = st || "—";
   $("#player-name").textContent = DATA.player || "";
-  $("#chest-total").textContent = DATA.matches.reduce((a,m)=>a+m.chests.length,0).toLocaleString("pt-BR");
+  $("#chest-total").textContent = DATA.matches.reduce((a,m)=>a+m.chests.length,0).toLocaleString(LOC);
   const last = DATA.matches.at(-1), img = $("#profile-img");
   const want = last && last.skin ? skinUrl(last.skin,"smallicon") : "";
   if(img.getAttribute("src") !== want) img.setAttribute("src", want);
@@ -147,25 +146,25 @@ function renderLoading(){
   if(!el.querySelector(".ld")){
     el.innerHTML = `<div class="ld">
       <img class="ld-chest" src="img/chest-big.webp" alt="">
-      <h2>Analisando seus replays</h2>
-      <p class="ld-sub">Só acontece na primeira vez: o Chest HUD está lendo as partidas que já estão no seu PC.</p>
+      <h2>${t("Analisando seus replays")}</h2>
+      <p class="ld-sub">${t("Só acontece na primeira vez: o Chest HUD está lendo as partidas que já estão no seu PC.")}</p>
       <div class="ld-bar"><i></i></div>
       <div class="ld-row"><b class="ld-count"></b><span class="ld-eta"></span></div>
-      <p class="ld-note">Pode jogar enquanto isso. Depois, cada partida nova aparece aqui sozinha quando acabar.</p>
+      <p class="ld-note">${t("Pode jogar enquanto isso. Depois, cada partida nova aparece aqui sozinha quando acabar.")}</p>
     </div>`;
     LOAD_T0 = null;
   }
   const pct = L.total ? L.done / L.total : 0;
   el.querySelector(".ld-bar i").style.width = Math.max(2, pct * 100) + "%";
-  el.querySelector(".ld-count").textContent = `${L.done} de ${L.total} partidas · ${Math.round(pct * 100)}%`;
+  el.querySelector(".ld-count").textContent = t("{0} de {1} partidas · {2}%", L.done, L.total, Math.round(pct * 100));
   // tempo restante pelo ritmo desde que a tela abriu
   const now = Date.now();
   if(!LOAD_T0 || L.done < LOAD_T0.done) LOAD_T0 = {t: now, done: L.done};
   const dd = L.done - LOAD_T0.done, dt = (now - LOAD_T0.t) / 1000;
-  let eta = "calculando o tempo…";
+  let eta = t("calculando o tempo…");
   if(dd >= 2 && dt > 3){
     const s = (L.total - L.done) * dt / dd;
-    eta = s < 60 ? "falta menos de 1 minuto" : `faltam uns ${Math.round(s / 60)} min`;
+    eta = s < 60 ? t("falta menos de 1 minuto") : t("faltam uns {0} min", Math.round(s / 60));
   }
   el.querySelector(".ld-eta").textContent = eta;
 }
@@ -173,46 +172,44 @@ function renderLoading(){
 /* ---------- sem partidas: tutorial dos replays ---------- */
 function renderEmpty(){
   const n = FORCE_TUT ? 0 : DATA.replayCount || 0, ok = FORCE_TUT || DATA.demosExists;
-  const demosDir = FORCE_TUT ? "C:\\Users\\Você\\AppData\\Local\\FortniteGame\\Saved\\Demos" : DATA.demosDir;
+  const demosDir = FORCE_TUT ? `C:\\Users\\${t("Você")}\\AppData\\Local\\FortniteGame\\Saved\\Demos` : DATA.demosDir;
   const busy = n > 0;   // tem replay na pasta: só falta terminar de analisar
   const folder = `<div class="tut-folder ${ok ? (n ? "ok" : "warn") : "bad"}">
       <span class="dot"></span>
-      <div><b>${!ok ? "Pasta de replays não encontrada" : n ? `${n} replay${n>1?"s":""} na pasta — analisando…` : "Pasta de replays vazia"}</b>
+      <div><b>${!ok ? t("Pasta de replays não encontrada") : n ? t(n>1 ? "{0} replays na pasta — analisando…" : "{0} replay na pasta — analisando…", n) : t("Pasta de replays vazia")}</b>
       <small>${esc(demosDir || "")}</small></div>
-      <button class="mc-link" id="tut-folder-btn">ESCOLHER OUTRA PASTA</button></div>`;
+      <button class="mc-link" id="tut-folder-btn">${t("ESCOLHER OUTRA PASTA")}</button></div>`;
   if(busy){
     $("#empty-state").innerHTML = `<div class="tut"><div class="tut-head">
-      <img src="img/chest-big.webp" alt=""><div><h2>Lendo seus replays…</h2>
-      <p>${esc(DATA.status || "analisando")} — as partidas aparecem aqui assim que a análise terminar.</p></div></div>${folder}</div>`;
+      <img src="img/chest-big.webp" alt=""><div><h2>${t("Lendo seus replays…")}</h2>
+      <p>${t("{0} — as partidas aparecem aqui assim que a análise terminar.", esc(DATA.status || t("analisando")))}</p></div></div>${folder}</div>`;
   } else {
     // ilustrações feitas em HTML/CSS (leves): imitam as telas do jogo, sem prints
-    const tg = (label, on, rec) => `<div class="fx-row ${rec?"rec":""}"><span>${label}</span><i class="fx-tg ${on?"on":""}">${on?"ATIVADO":"DESATIVADO"}</i></div>`;
+    const tg = (label, on, rec) => `<div class="fx-row ${rec?"rec":""}"><span>${label}</span><i class="fx-tg ${on?"on":""}">${on?t("ATIVADO"):t("DESATIVADO")}</i></div>`;
     $("#empty-state").innerHTML = `<div class="tut">
       <div class="tut-head"><img src="img/chest-big.webp" alt="">
-        <div><h2>Ligue os replays do Fortnite</h2>
-        <p>O Chest HUD lê os <b>replays</b> que o Fortnite grava no seu PC. Eles vêm desligados — leva 1 minuto:</p></div></div>
+        <div><h2>${t("Ligue os replays do Fortnite")}</h2>
+        <p>${t("O Chest HUD lê os <b>replays</b> que o Fortnite grava no seu PC. Eles vêm desligados — leva 1 minuto:")}</p></div></div>
       <div class="tut-steps">
-        <div class="tut-step"><div class="tut-n">1</div><h4>Abra as Configurações</h4>
-          <div class="fx fx-1"><div class="fx-top"><span>LOJA</span><span>PASSE</span><span>ARMÁRIO</span><i class="fx-menu">☰</i></div>
-            <div class="fx-drop"><span>Perfil</span><span class="hl">⚙ Configurações</span><span>Ajuda</span><span>Sair</span></div></div>
-          <p>No lobby, aperte <b>Esc</b> (no controle: <b>Menu ☰</b>) e escolha a <b>engrenagem ⚙</b>.</p></div>
-        <div class="tut-step"><div class="tut-n">2</div><h4>Aba "Jogo" → Replays</h4>
-          <div class="fx fx-2"><div class="fx-tabs"><i>🖥</i><i>🔊</i><i>♿</i><i>🖱</i><i class="hl">🎮<em>JOGO</em></i><i>👤</i></div>
-            <div class="fx-list"><span>Idioma</span><span>Região</span><span class="sec">REPLAYS ▼</span></div></div>
-          <p>Vá na aba <b>Jogo</b> (ícone de controle) e desça até a seção <b>Replays</b>, quase no fim.</p></div>
-        <div class="tut-step"><div class="tut-n">3</div><h4>Ligue só o Battle Royale</h4>
-          <div class="fx fx-3"><div class="fx-sec">REPLAYS · GRAVAR</div>
-            ${tg("Battle Royale", true, true)}${tg("Times grandes", false)}${tg("Modo Criativo", false)}</div>
-          <p><b>Ative</b> "Gravar replays de Battle Royale" e deixe os de times grandes e do Criativo <b>desativados</b>. Depois clique em <b>Aplicar</b>.</p></div>
-        <div class="tut-step"><div class="tut-n">4</div><h4>Jogue uma partida</h4>
-          <div class="fx fx-4"><div class="fx-hud"><img src="img/chest.png" alt=""><b>27</b><small>BAÚS</small></div><div class="fx-ok">✔ partida analisada</div></div>
-          <p>Deixe o Chest HUD aberto. Quando a partida acabar, ela aparece aqui sozinha.</p></div>
+        <div class="tut-step"><div class="tut-n">1</div><h4>${t("Abra as Configurações")}</h4>
+          <div class="fx fx-1"><div class="fx-top"><span>${t("LOJA")}</span><span>${t("PASSE")}</span><span>${t("ARMÁRIO")}</span><i class="fx-menu">☰</i></div>
+            <div class="fx-drop"><span>${t("Perfil")}</span><span class="hl">⚙ ${t("Configurações")}</span><span>${t("Ajuda")}</span><span>${t("Sair")}</span></div></div>
+          <p>${t("No lobby, aperte <b>Esc</b> (no controle: <b>Menu ☰</b>) e escolha a <b>engrenagem ⚙</b>.")}</p></div>
+        <div class="tut-step"><div class="tut-n">2</div><h4>${t('Aba "Jogo" → Replays')}</h4>
+          <div class="fx fx-2"><div class="fx-tabs"><i>🖥</i><i>🔊</i><i>♿</i><i>🖱</i><i class="hl">🎮<em>${t("JOGO")}</em></i><i>👤</i></div>
+            <div class="fx-list"><span>${t("Idioma")}</span><span>${t("Região")}</span><span class="sec">REPLAYS ▼</span></div></div>
+          <p>${t("Vá na aba <b>Jogo</b> (ícone de controle) e desça até a seção <b>Replays</b>, quase no fim.")}</p></div>
+        <div class="tut-step"><div class="tut-n">3</div><h4>${t("Ligue só o Battle Royale")}</h4>
+          <div class="fx fx-3"><div class="fx-sec">${t("REPLAYS · GRAVAR")}</div>
+            ${tg("Battle Royale", true, true)}${tg(t("Times grandes"), false)}${tg(t("Modo Criativo"), false)}</div>
+          <p>${t('<b>Ative</b> "Gravar replays de Battle Royale" e deixe os de times grandes e do Criativo <b>desativados</b>. Depois clique em <b>Aplicar</b>.')}</p></div>
+        <div class="tut-step"><div class="tut-n">4</div><h4>${t("Jogue uma partida")}</h4>
+          <div class="fx fx-4"><div class="fx-hud"><img src="img/chest.png" alt=""><b>27</b><small>${t("BAÚS")}</small></div><div class="fx-ok">✔ ${t("partida analisada")}</div></div>
+          <p>${t("Deixe o Chest HUD aberto. Quando a partida acabar, ela aparece aqui sozinha.")}</p></div>
       </div>
-      <div class="tut-tip"><b>💡 Arquivos leves:</b> o Fortnite não tem opção de qualidade de replay — o que pesa é <b>quantos modos</b> você grava.
-        Gravando só o Battle Royale, cada partida fica entre <b>15 e 25 MB</b>, e o jogo guarda só as <b>últimas 100</b> (apaga as antigas sozinho) — no máximo uns 2 GB.
-        O Chest HUD guarda o resultado de cada partida, então pode apagar replays antigos sem perder nada.</div>
+      <div class="tut-tip">${t("TUT_TIP")}</div>
       ${folder}
-      <p class="tut-note">Os nomes das opções podem mudar um pouco depois de uma atualização do jogo.</p>
+      <p class="tut-note">${t("Os nomes das opções podem mudar um pouco depois de uma atualização do jogo.")}</p>
     </div>`;
   }
   $("#tut-folder-btn").addEventListener("click", () => $("#folder-btn").click());
@@ -232,7 +229,7 @@ function stepMatch(dir){
   const ms = DATA.matches, i = ms.indexOf(curMatch()) + dir;
   if(PAGE !== "last" || (i >= 0 && i < ms.length)) selectMatch(ms[Math.max(0, Math.min(ms.length-1, i))].id);
 }
-const ddmm = d => `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}`;
+const ddmm = d => { const dd = String(d.getDate()).padStart(2,"0"), mm = String(d.getMonth()+1).padStart(2,"0"); return LANG === "en" ? `${mm}/${dd}` : `${dd}/${mm}`; };
 const hhmm = d => `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
 
 /* ---------- tiles de stat ---------- */
@@ -285,7 +282,7 @@ function renderLast(){
   const idx = ms.indexOf(m), isLatest = idx === ms.length-1;
   const total = m.chests.length;
   const broken = m.chests.filter(c=>c.broken).length;
-  const buried = m.chests.filter(c=>c.kind && c.kind.toLowerCase().includes("enterr")).length;
+  const buried = m.chests.filter(c=>c.kindId === "buried-chest").length;
   const avgAll = r1(avg(ms.map(x=>x.chests.length)));
   const delta = r1(total-avgAll);
   const g = gaps(m), gAvg = g.length ? r1(avg(g)) : null;
@@ -296,23 +293,23 @@ function renderLast(){
   const scale = Math.max(total, avgAll, 1) * 1.2;
   $("#match-card").innerHTML = `
     <div class="mc-nav">
-      <button class="mc-arrow" data-step="-1" ${idx===0?"disabled":""} title="Partida anterior (LT / ←)">‹</button>
-      <div class="mc-count">PARTIDA <b>${idx+1}</b> DE ${ms.length}</div>
-      <button class="mc-arrow" data-step="1" ${isLatest?"disabled":""} title="Próxima partida (RT / →)">›</button>
+      <button class="mc-arrow" data-step="-1" ${idx===0?"disabled":""} title="${t("Partida anterior (LT / ←)")}">‹</button>
+      <div class="mc-count">${t("PARTIDA <b>{0}</b> DE {1}", idx+1, ms.length)}</div>
+      <button class="mc-arrow" data-step="1" ${isLatest?"disabled":""} title="${t("Próxima partida (RT / →)")}">›</button>
     </div>
-    <div class="mc-kicker ${isLatest?"":"old"}">${isLatest ? "ÚLTIMA PARTIDA" : "PARTIDA ANTERIOR"}</div>
-    ${win ? `<div class="mc-royale">VITÓRIA ROYALE!</div>` : ""}
+    <div class="mc-kicker ${isLatest?"":"old"}">${isLatest ? t("ÚLTIMA PARTIDA") : t("PARTIDA ANTERIOR")}</div>
+    ${win ? `<div class="mc-royale">${t("VITÓRIA ROYALE!")}</div>` : ""}
     <div class="mc-place ${win?"win":""}"><small>#</small>${m.placement ?? "-"}</div>
-    <div class="mc-of">${m.players ? `de ${m.players} jogadores` : "colocação"}</div>
+    <div class="mc-of">${m.players ? t("de {0} jogadores", m.players) : t("colocação")}</div>
     <div class="mc-mode">${esc(m.playlist)}</div>
-    <div class="mc-meta">${when.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})} · ${hms(m.duration)} de partida</div>
+    <div class="mc-meta">${when.toLocaleString(LOC,{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})} · ${t("{0} de partida", hms(m.duration))}</div>
     <div class="xp">
-      <div class="xp-top"><span>Baús vs sua média</span><b>${total} / ${avgAll}</b></div>
+      <div class="xp-top"><span>${t("Baús vs sua média")}</span><b>${total} / ${avgAll}</b></div>
       <div class="xp-bar"><i class="${total>=avgAll?"over":""}" data-w="${total/scale*100}"></i><em style="left:${avgAll/scale*100}%"></em></div>
     </div>
     <div class="mc-links">
-      <button class="mc-link" id="mc-all">VER TODAS AS PARTIDAS</button>
-      ${isLatest ? "" : `<button class="mc-link y" id="mc-latest">VOLTAR À ÚLTIMA <span class="gp-x">X</span></button>`}
+      <button class="mc-link" id="mc-all">${t("VER TODAS AS PARTIDAS")}</button>
+      ${isLatest ? "" : `<button class="mc-link y" id="mc-latest">${t("VOLTAR À ÚLTIMA")} <span class="gp-x">X</span></button>`}
     </div>`;
   $("#match-card").querySelectorAll(".mc-arrow").forEach(b=>b.addEventListener("click",()=>stepMatch(+b.dataset.step)));
   $("#mc-all").addEventListener("click",()=>{
@@ -323,8 +320,8 @@ function renderLast(){
 
   // histórico: todas as partidas, mais nova primeiro
   const best = Math.max(...ms.map(x=>x.chests.length));
-  $("#history-card").innerHTML = `<h3>Histórico de partidas <span class="h3-sub">${ms.length} partidas · clique para ver</span></h3>
-    <div class="hist"><table><thead><tr><th>#</th><th>Quando</th><th>Modo</th><th>Colocação</th><th>Baús</th><th>K / D / A</th><th>Dano</th><th>Skin</th></tr></thead>
+  $("#history-card").innerHTML = `<h3>${t("Histórico de partidas")} <span class="h3-sub">${t("{0} partidas · clique para ver", ms.length)}</span></h3>
+    <div class="hist"><table><thead><tr><th>#</th><th>${t("Quando")}</th><th>${t("Modo")}</th><th>${t("Colocação")}</th><th>${t("Baús")}</th><th>K / D / A</th><th>${t("Dano")}</th><th>Skin</th></tr></thead>
     <tbody>${ms.map((x,i)=>{
       const d = new Date(x.when), n = x.chests.length, info = skinInfo(x.skin);
       return `<tr class="${x===m?"sel":""}" data-id="${esc(x.id)}">
@@ -341,7 +338,7 @@ function renderLast(){
   if(selRow && hist) hist.scrollTop = Math.max(0, selRow.offsetTop - hist.clientHeight/2);
 
   // squad no palco
-  const me = {name: DATA.player || "Você", total, skin: m.skin, me: true, kda: kdaText(m.kills, m.deaths, m.assists, m.hasKda)};
+  const me = {name: DATA.player || t("Você"), total, skin: m.skin, me: true, kda: kdaText(m.kills, m.deaths, m.assists, m.hasKda)};
   const squad = m.mates.map(t=>({name:t.name, total:t.total, skin:t.skin, me:false, kda: kdaText(t.kills, t.deaths, null, t.deaths != null)}));
   squad.splice(Math.floor(squad.length/2), 0, me);
   const n = squad.length;
@@ -356,11 +353,11 @@ function renderLast(){
       <img class="skin" src="${skinUrl(p.skin)}" alt="" onerror="this.style.visibility='hidden'">
       <div class="tag">
         <div class="tag-row">
-          <div class="tag-count"><img src="img/chest.png" alt="">${p.total}<small>${p.me?"BAÚS":"BAÚS*"}</small></div>
+          <div class="tag-count"><img src="img/chest.png" alt="">${p.total}<small>${p.me?t("BAÚS"):t("BAÚS")+"*"}</small></div>
           ${p.kda ? `<div class="tag-kda"><small>K/D/A</small>${p.kda}</div>` : ""}
         </div>
         <div class="tag-name">${esc(p.name).slice(0,20)}</div>
-        <div class="tag-skin">${info ? esc(info.name) : (known ? "" : "traje desconhecido")}</div>
+        <div class="tag-skin">${info ? esc(info.name) : (known ? "" : t("traje desconhecido"))}</div>
       </div>
     </div>`;
   }).join("");
@@ -368,18 +365,18 @@ function renderLast(){
   requestAnimationFrame(fitTags);
   document.fonts?.ready.then(() => requestAnimationFrame(fitTags));
   $("#stage-note").textContent = m.mates.length
-    ? "* aliados: contagem parcial — o replay só registra os baús que eles abriram perto de você" : "";
+    ? t("* aliados: contagem parcial — o replay só registra os baús que eles abriram perto de você") : "";
 
   // coluna de stats
   $("#stat-col").innerHTML =
-    st("Baús", total, C.gold, [delta>=0?C.green:C.red, `${delta>=0?"+":""}${delta} vs sua média`], true, 0) +
+    st(t("Baús"), total, C.gold, [delta>=0?C.green:C.red, t("{0} vs sua média", `${delta>=0?"+":""}${delta}`)], true, 0) +
     st("K / D / A", m.hasKda ? kdaText(m.kills, m.deaths, m.assists, true) : (m.kills ?? "-"), C.red,
-       m.hasKda ? [C.muted, `${m.knocks ?? 0} derrubadas · K/D ${kdRatio(m.kills, m.deaths)}`] : [C.muted, "atualizando…"], true, .06) +
-    st("Dano em jogadores", m.damage ?? "-", C.red, m.revives ? [C.muted, `${m.revives} reanimaç${m.revives===1?"ão":"ões"}`] : null, false, .12) +
-    st("Abertos", total-broken, C.blue, null, false, .18) +
-    st("Quebrados", broken, C.blue, null, false, .24) +
-    st("Enterrados", buried, C.teal, null, false, .30) +
-    st("Intervalo médio", gAvg != null ? gAvg+"s" : "-", C.purple, null, false, .36);
+       m.hasKda ? [C.muted, t("{0} derrubadas · K/D {1}", m.knocks ?? 0, kdRatio(m.kills, m.deaths))] : [C.muted, t("atualizando…")], true, .06) +
+    st(t("Dano em jogadores"), m.damage ?? "-", C.red, m.revives ? [C.muted, t(m.revives===1 ? "{0} reanimação" : "{0} reanimações", m.revives)] : null, false, .12) +
+    st(t("Abertos"), total-broken, C.blue, null, false, .18) +
+    st(t("Quebrados"), broken, C.blue, null, false, .24) +
+    st(t("Enterrados"), buried, C.teal, null, false, .30) +
+    st(t("Intervalo médio"), gAvg != null ? gAvg+"s" : "-", C.purple, null, false, .36);
 
   // visão da partida
   const dur = m.duration || Math.max(1,...m.chests.map(c=>c.t));
@@ -388,43 +385,43 @@ function renderLast(){
   const cats = {weapon:0,heal:0,ammo:0,util:0};
   m.chests.forEach(c=>c.loot.forEach(l=>cats[l.cat]++));
   const totIt = Object.values(cats).reduce((a,b)=>a+b,0)||1;
-  const catDef = [["weapon","Armas",C.blue],["heal","Curas / escudo",C.teal],["ammo","Munição",C.gold],["util","Utilitários",C.purple]];
-  $("#overview-card").innerHTML = `<h3>Linha do tempo</h3>
+  const catDef = [["weapon",t("Armas"),C.blue],["heal",t("Curas / escudo"),C.teal],["ammo",t("Munição"),C.gold],["util",t("Utilitários"),C.purple]];
+  $("#overview-card").innerHTML = `<h3>${t("Linha do tempo")}</h3>
     <div class="timeline"><div class="axis"></div>${ticks}${marks}</div>
-    <div class="legend"><span><b>${total}</b> baús</span><span>intervalo médio <b>${gAvg ?? "-"}s</b></span>
-      <span class="lg"><i class="ds"></i> aberto</span><span class="lg"><i class="ds o"></i> quebrado</span></div>
-    <div class="loot"><h3 style="margin:18px 0 6px">Loot dos baús</h3>
+    <div class="legend"><span>${t("<b>{0}</b> baús", total)}</span><span>${t("intervalo médio <b>{0}s</b>", gAvg ?? "-")}</span>
+      <span class="lg"><i class="ds"></i> ${t("aberto")}</span><span class="lg"><i class="ds o"></i> ${t("quebrado")}</span></div>
+    <div class="loot"><h3 style="margin:18px 0 6px">${t("Loot dos baús")}</h3>
     ${catDef.map(([k,lbl,col])=>`<div class="lrow"><div class="lname">${lbl}</div>
       <div class="bar"><i style="background:${col}" data-w="${cats[k]/totIt*100}"></i></div><div class="lval">${cats[k]}</div></div>`).join("")}</div>`;
 
   // esquadrão (tabela)
   const dash = v => v == null ? "–" : v;
-  const rows = [[DATA.player||"Você", total, total-broken, broken, m.skin, true, m.kills, m.hasKda ? m.deaths : null, m.assists, m.knocks]]
+  const rows = [[DATA.player||t("Você"), total, total-broken, broken, m.skin, true, m.kills, m.hasKda ? m.deaths : null, m.assists, m.knocks]]
     .concat(m.mates.map(t=>[t.name, t.total, t.open, t.broken, t.skin, false, t.kills, t.deaths, null, t.knocks]));
-  $("#squad-card").innerHTML = `<h3>Esquadrão ${m.mates.length ? "" : "<span class='h3-sub'>solo</span>"}</h3>
-    <div class="squad"><table><thead><tr><th>Jogador</th><th>Baús</th><th>Abriu</th><th>Quebr.</th><th class="sep">K</th><th>D</th><th>A</th><th>Derrub.</th></tr></thead>
+  $("#squad-card").innerHTML = `<h3>${t("Esquadrão")} ${m.mates.length ? "" : "<span class='h3-sub'>solo</span>"}</h3>
+    <div class="squad"><table><thead><tr><th>${t("Jogador")}</th><th>${t("Baús")}</th><th>${t("Abriu")}</th><th>${t("Quebr.")}</th><th class="sep">K</th><th>D</th><th>A</th><th>${t("Derrub.")}</th></tr></thead>
     <tbody>${rows.map(([nm,t,o,b,sk,isMe,k,d,a,kn])=>`<tr class="${isMe?"me":""}">
       <td><img src="${skinUrl(sk,"smallicon")}" alt="" onerror="this.style.visibility='hidden'">${esc(nm).slice(0,20)}</td>
       <td class="num">${t}</td><td class="num">${o}</td><td class="num">${b}</td>
       <td class="num sep">${dash(k)}</td><td class="num">${dash(d)}</td><td class="num">${dash(a)}</td><td class="num">${dash(kn)}</td></tr>`).join("")}</tbody></table></div>
-    ${m.mates.length ? `<p class="squad-note">⚠ Baús dos aliados são parciais (o replay só registra os que eles abriram <b>perto de você</b>). Abates e mortes são exatos; assistências o jogo só grava para você.</p>` : ""}`;
+    ${m.mates.length ? `<p class="squad-note">⚠ ${t("Baús dos aliados são parciais (o replay só registra os que eles abriram <b>perto de você</b>). Abates e mortes são exatos; assistências o jogo só grava para você.")}</p>` : ""}`;
 
   // lista detalhada
   let prev = null;
   const trs = m.chests.map((c,i)=>{
     const gap = prev==null ? "-" : `+${r1(c.t-prev)}s`; prev = c.t;
-    const loot = c.loot.slice(0,4).map(l=>`<span class="rar" style="color:${RAR_COL[l.rarity]||"#fff"}">${esc(l.name)}</span>`).join(", ");
+    const loot = c.loot.slice(0,4).map(l=>`<span class="rar" style="color:${RAR_COL[l.rar]||"#fff"}">${esc(l.name)}</span>`).join(", ");
     return `<tr><td class="mono">${i+1}</td><td class="mono">${hms(c.t)}</td><td class="mono">${gap}</td>
-      <td>${esc(c.kind)}</td><td><span class="pill">${c.broken?"Quebrou":"Abriu"}</span></td><td>${loot}</td></tr>`;
+      <td>${esc(c.kind)}</td><td><span class="pill">${c.broken?t("Quebrou"):t("Abriu")}</span></td><td>${loot}</td></tr>`;
   }).join("");
-  $("#detail-body").innerHTML = `<table><thead><tr><th>#</th><th>Tempo</th><th>Intervalo</th><th>Tipo</th><th>Ação</th><th>Loot</th></tr></thead><tbody>${trs}</tbody></table>`;
+  $("#detail-body").innerHTML = `<table><thead><tr><th>#</th><th>${t("Tempo")}</th><th>${t("Intervalo")}</th><th>${t("Tipo")}</th><th>${t("Ação")}</th><th>Loot</th></tr></thead><tbody>${trs}</tbody></table>`;
   $("#detail-card").classList.toggle("open", EXPANDED);
 
   // gráficos
   const recent = ms.slice(-12);
   $("#last-charts").innerHTML =
-    chartCard("Baús por partida (recentes)", barChart(recent.map(x=>x.chests.length), recent.map(x=>{const d=new Date(x.when);return `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}`;}), C.blue)) +
-    chartCard("Tempo médio entre baús (menor = melhor)", lineChart(recent.map(x=>{const gg=gaps(x);return gg.length?r1(avg(gg)):null;}).filter(v=>v!=null)));
+    chartCard(t("Baús por partida (recentes)"), barChart(recent.map(x=>x.chests.length), recent.map(x=>ddmm(new Date(x.when))), C.blue)) +
+    chartCard(t("Tempo médio entre baús (menor = melhor)"), lineChart(recent.map(x=>{const gg=gaps(x);return gg.length?r1(avg(gg)):null;}).filter(v=>v!=null)));
 
   const scope = $("#page-last");
   animateCounts(scope);
@@ -447,14 +444,14 @@ function renderDash(){
   const allGaps = ms.flatMap(gaps);
   const cpms = ms.filter(m=>m.duration).map(m=>m.chests.length/(m.duration/60));
   const wins = ms.filter(m=>m.placement===1).length;
-  $("#dash-sub").textContent = `${n} partidas analisadas  •  ${total} baús no total`;
+  $("#dash-sub").textContent = t("{0} partidas analisadas  •  {1} baús no total", n, total);
 
   $("#dash-kpis").innerHTML =
-    st("Baús no total", total, C.gold, null, true) + st("Partidas", n, C.blue) + st("Média / partida", r1(total/n), C.green) +
-    st("Hoje", todayN, C.blue) + st("Últimos 7 dias", weekN, C.purple) + st("Média / dia", active.length?r1(avg(active)):"-", C.teal) +
-    st("Melhor partida", Math.max(...ms.map(m=>m.chests.length)), C.gold) + st("Quebrados", total?Math.round(100*broken/total)+"%":"-", C.blue) +
-    st("Entre baús", allGaps.length?r1(avg(allGaps))+"s":"-", C.purple) + st("Baús / min", cpms.length?r1(avg(cpms)):"-", C.teal) +
-    st("Vitórias", wins, C.gold);
+    st(t("Baús no total"), total, C.gold, null, true) + st(t("Partidas"), n, C.blue) + st(t("Média / partida"), r1(total/n), C.green) +
+    st(t("Hoje"), todayN, C.blue) + st(t("Últimos 7 dias"), weekN, C.purple) + st(t("Média / dia"), active.length?r1(avg(active)):"-", C.teal) +
+    st(t("Melhor partida"), Math.max(...ms.map(m=>m.chests.length)), C.gold) + st(t("Quebrados"), total?Math.round(100*broken/total)+"%":"-", C.blue) +
+    st(t("Entre baús"), allGaps.length?r1(avg(allGaps))+"s":"-", C.purple) + st(t("Baús / min"), cpms.length?r1(avg(cpms)):"-", C.teal) +
+    st(t("Vitórias"), wins, C.gold);
 
   // KDA (só partidas já analisadas com KDA)
   const kms = ms.filter(m=>m.hasKda);
@@ -462,11 +459,11 @@ function renderDash(){
   const A = kms.reduce((a,m)=>a+(m.assists||0),0), KN = kms.reduce((a,m)=>a+(m.knocks||0),0);
   const dmg = kms.filter(m=>m.damage!=null).map(m=>m.damage);
   $("#dash-kda").innerHTML = kms.length
-    ? st("K / D / A total", `${K} / ${D} / ${A}`, C.red, [C.muted, `${kms.length} partidas`], true) +
-      st("K/D", kdRatio(K, D), C.red) + st("Abates / partida", r1(K/kms.length), C.red) +
-      st("Derrubadas", KN, C.purple) + st("Dano médio", dmg.length?Math.round(avg(dmg)):"-", C.gold) +
-      st("Melhor (abates)", Math.max(...kms.map(m=>m.kills||0)), C.gold)
-    : `<p class="sub">Atualizando o KDA das partidas antigas…</p>`;
+    ? st(t("K / D / A total"), `${K} / ${D} / ${A}`, C.red, [C.muted, t("{0} partidas", kms.length)], true) +
+      st("K/D", kdRatio(K, D), C.red) + st(t("Abates / partida"), r1(K/kms.length), C.red) +
+      st(t("Derrubadas"), KN, C.purple) + st(t("Dano médio"), dmg.length?Math.round(avg(dmg)):"-", C.gold) +
+      st(t("Melhor (abates)"), Math.max(...kms.map(m=>m.kills||0)), C.gold)
+    : `<p class="sub">${t("Atualizando o KDA das partidas antigas…")}</p>`;
 
   // armário: skins usadas
   const by = {};
@@ -478,14 +475,14 @@ function renderDash(){
       <img src="${skinUrl(id,"icon")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
       <div class="it-badge">${g.n}×</div>
       <div class="it-band"><div class="it-name">${esc(info?.name || id.replace(/^(cid_|character_)/,"").replace(/_/g," "))}</div>
-      <div class="it-meta">${r1(g.c/g.n)} baús${g.kn ? ` · ${r1(g.k/g.kn)} abates` : ""} / partida</div></div><div class="it-rar"></div></div>`;
-  }).join("") : `<p class="sub">As skins aparecem aqui conforme o log do Fortnite registra suas partidas.</p>`;
+      <div class="it-meta">${g.kn ? t("{0} baús · {1} abates / partida", r1(g.c/g.n), r1(g.k/g.kn)) : t("{0} baús / partida", r1(g.c/g.n))}</div></div><div class="it-rar"></div></div>`;
+  }).join("") : `<p class="sub">${t("As skins aparecem aqui conforme o log do Fortnite registra suas partidas.")}</p>`;
 
   const days=[]; for(let i=13;i>=0;i--){const d=new Date(today);d.setDate(today.getDate()-i);days.push(d);}
   const effVals = ms.slice(-20).map(m=>{const g=gaps(m);return g.length?r1(avg(g)):null;}).filter(v=>v!=null);
   $("#dash-charts").innerHTML =
-    chartCard("Baús por dia (últimos 14 dias)", barChart(days.map(d=>byDay[dayKey(d)]||0), days.map(d=>`${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}`), C.blue)) +
-    chartCard("Tempo médio entre baús (menor = melhor)", lineChart(effVals));
+    chartCard(t("Baús por dia (últimos 14 dias)"), barChart(days.map(d=>byDay[dayKey(d)]||0), days.map(ddmm), C.blue)) +
+    chartCard(t("Tempo médio entre baús (menor = melhor)"), lineChart(effVals));
   animateCounts($("#page-dash"));
 }
 
@@ -497,20 +494,20 @@ let EV_PACE = null;   // partidas por dia na projeção (null = seu ritmo atual)
 const evFound = () => { try { return JSON.parse(localStorage.getItem(EV_FOUND_KEY)) || {}; } catch(e){ return {}; } };
 const evExtra = () => Math.max(0, parseInt(localStorage.getItem(EV_EXTRA_KEY) || "0", 10) || 0);
 const atLeastOne = (p, n) => n > 0 && p > 0 ? 1 - Math.exp(n * Math.log1p(-p)) : 0;
-const fmtN = n => Math.round(n).toLocaleString("pt-BR");
-const oneIn = p => p > 0 ? "1 em " + fmtN(1/p) : "—";
+const fmtN = n => Math.round(n).toLocaleString(LOC);
+const oneIn = p => p > 0 ? t("1 em {0}", fmtN(1/p)) : "—";
 function pct(p){
   const v = p*100;
-  const s = v >= 99.5 ? ">99" : v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v >= 0.01 ? v.toFixed(2) : v > 0 ? "<0,01" : "0";
-  return s.replace(".", ",") + "%";
+  const s = v >= 99.5 ? ">99" : v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v >= 0.01 ? v.toFixed(2) : v > 0 ? "<0.01" : "0";
+  return s.replace(".", DEC) + "%";
 }
 function dur(ms){
-  if(ms <= 0) return "agora";
+  if(ms <= 0) return t("agora");
   const m = Math.floor(ms/60000), d = Math.floor(m/1440), h = Math.floor(m%1440/60), mm = m%60;
   return d ? `${d}d ${h}h` : h ? `${h}h ${String(mm).padStart(2,"0")}min` : `${mm}min`;
 }
-const evWhen = t => new Date(t).toLocaleString("pt-BR",{weekday:"short", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"});
-const evHour = t => new Date(t).toLocaleTimeString("pt-BR",{hour:"2-digit", minute:"2-digit"});
+const evWhen = ts => new Date(ts).toLocaleString(LOC,{weekday:"short", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"});
+const evHour = ts => new Date(ts).toLocaleTimeString(LOC,{hour:"2-digit", minute:"2-digit"});
 
 // chance por baú deste tesouro no instante t (partida normal, sem Hora do Tesouro)
 function evItemP(item, w, t){
@@ -577,36 +574,36 @@ function renderEvent(){
   const expGizmo = nHud / E.odds.gizmo;
 
   // ---- hero ----
-  const firstTxt = S.first ? new Date(S.first).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}) : "—";
+  const firstTxt = S.first ? ddmm(new Date(S.first)) : "—";
   $("#ev-hero").innerHTML = `
     <div class="ev-token"><img src="${E.token.img}" alt=""></div>
     <div class="ev-main">
-      <div class="ev-kicker">${E.name.toUpperCase()} · ${ended ? "ENCERRADO" : now >= E.golden ? "SEMANA DOURADA" : "EM ANDAMENTO"}</div>
-      <div class="ev-title">${E.token.name} <small>${E.token.sub}</small></div>
+      <div class="ev-kicker">${tx(E.name).toUpperCase()} · ${ended ? t("ENCERRADO") : now >= E.golden ? t("SEMANA DOURADA") : t("EM ANDAMENTO")}</div>
+      <div class="ev-title">${tx(E.token.name)} <small>${tx(E.token.sub)}</small></div>
       <div class="ev-big">${pct(tokNow)}</div>
-      <div class="ev-bigsub">de chance de você já ter achado o token com <b>${fmtN(nAll)}</b> baús
-        ${S.extra ? `(${fmtN(nHud)} do HUD + ${fmtN(S.extra)} de antes)` : `(registrados pelo HUD desde ${firstTxt})`}</div>
-      <div class="ev-odds">${oneIn(pTok)} por baú · ${oneIn(pTok*E.boost.token)} na Hora do Tesouro
-        <button class="ev-btn" id="ev-extra">${S.extra ? "Editar" : "Somar"} baús de antes do HUD</button></div>
+      <div class="ev-bigsub">${t("de chance de você já ter achado o token com <b>{0}</b> baús", fmtN(nAll))}
+        ${S.extra ? t("({0} do HUD + {1} de antes)", fmtN(nHud), fmtN(S.extra)) : t("(registrados pelo HUD desde {0})", firstTxt)}</div>
+      <div class="ev-odds">${t("{0} por baú · {1} na Hora do Tesouro", oneIn(pTok), oneIn(pTok*E.boost.token))}
+        <button class="ev-btn" id="ev-extra">${S.extra ? t("Editar baús de antes do HUD") : t("Somar baús de antes do HUD")}</button></div>
     </div>
     <div class="ev-clocks">
-      ${th ? `<div class="ev-clock ${live?"live":""}"><span>${live ? "HORA DO TESOURO — AGORA!" : "HORA DO TESOURO"}</span>
-        <b>${live ? "termina em " + dur(th.end-now) : dur(th.start-now)}</b><em>${evWhen(th.start)} – ${evHour(th.end)}</em></div>` : ""}
-      <div class="ev-clock"><span>${ended ? "EVENTO" : "FIM DO EVENTO"}</span><b>${ended ? "encerrado" : dur(E.end-now)}</b><em>${evWhen(E.end)}</em></div>
-      ${now >= E.golden && !ended ? `<div class="ev-gold">Semana Dourada: os tesouros das 5 semanas estão nos baús e o traje dourado sai 2× mais fácil</div>` : ""}
+      ${th ? `<div class="ev-clock ${live?"live":""}"><span>${live ? t("HORA DO TESOURO — AGORA!") : t("HORA DO TESOURO")}</span>
+        <b>${live ? t("termina em {0}", dur(th.end-now)) : dur(th.start-now)}</b><em>${evWhen(th.start)} – ${evHour(th.end)}</em></div>` : ""}
+      <div class="ev-clock"><span>${ended ? t("EVENTO") : t("FIM DO EVENTO")}</span><b>${ended ? t("encerrado") : dur(E.end-now)}</b><em>${evWhen(E.end)}</em></div>
+      ${now >= E.golden && !ended ? `<div class="ev-gold">${t("Semana Dourada: os tesouros das 5 semanas estão nos baús e o traje dourado sai 2× mais fácil")}</div>` : ""}
     </div>`;
   $("#ev-extra").onclick = () => {
-    const v = prompt("Quantos baús você abriu na temporada ANTES de usar o HUD? (só entra na chance do token)", S.extra || "");
+    const v = prompt(t("Quantos baús você abriu na temporada ANTES de usar o HUD? (só entra na chance do token)"), S.extra || "");
     if(v !== null){ localStorage.setItem(EV_EXTRA_KEY, String(Math.max(0, parseInt(v,10) || 0))); renderEvent(); }
   };
 
   // ---- KPIs ----
   $("#ev-kpis").innerHTML =
-    st("Baús no evento", nHud, C.gold, [C.muted, `${S.ms.length} partidas desde ${firstTxt}`], true, 0) +
-    st("Baús / partida", r1(S.perMatch), C.blue, null, false, .04) +
-    st("Baús / hora", Math.round(S.perHour), C.teal, [C.muted, `~${Math.round(S.cycleMin)} min por partida com fila`], false, .08) +
-    st("Tesouros esperados", r1(expItems + expGizmo), C.purple, [C.muted, `${r1(expGizmo)} bugigangas + ${r1(expItems)} itens`], false, .12) +
-    st("Marcados como achados", `${nFound} / ${items.length}`, C.green, [C.muted, "clique nos tesouros abaixo"], false, .16);
+    st(t("Baús no evento"), nHud, C.gold, [C.muted, t("{0} partidas desde {1}", S.ms.length, firstTxt)], true, 0) +
+    st(t("Baús / partida"), r1(S.perMatch), C.blue, null, false, .04) +
+    st(t("Baús / hora"), Math.round(S.perHour), C.teal, [C.muted, t("~{0} min por partida com fila", Math.round(S.cycleMin))], false, .08) +
+    st(t("Tesouros esperados"), r1(expItems + expGizmo), C.purple, [C.muted, t("{0} bugigangas + {1} itens", r1(expGizmo), r1(expItems))], false, .12) +
+    st(t("Marcados como achados"), `${nFound} / ${items.length}`, C.green, [C.muted, t("clique nos tesouros abaixo")], false, .16);
 
   // ---- Hora do Tesouro ----
   if(th){
@@ -617,16 +614,16 @@ function renderEvent(){
     const carTH = atLeastOne(E.boost.car/E.odds.car, n*cars);
     const outTH = atLeastOne(E.boost.outfit/E.odds.outfitGolden, n*outs);
     const mainTH = mainItem && !mainItem.isFound ? atLeastOne(E.boost.outfit/E.odds.outfitGolden, n) : null;
-    $("#ev-hour").innerHTML = `<h3>Hora do Tesouro <span class="h3-sub">${evWhen(th.start)} – ${evHour(th.end)}</span></h3>
-      <p class="ev-p">Jogando a janela inteira no seu ritmo (${Math.round(S.perHour)} baús/h) você abre <b>~${fmtN(n)} baús</b>.
-        Cada baú vale <b>${E.boost.token}×</b> pro token, <b>${E.boost.car}×</b> pros carros e <b>${E.boost.outfit}×</b> pros trajes dourados.</p>
-      ${evRow("Token (Acesso à Loja Pirata)", tokTH, `sem o bônus seria ${pct(tokNorm)}`, E.token.img)}
-      ${cars ? evRow(`Algum carro dourado (${cars} restantes)`, carTH, `${oneIn(E.boost.car/E.odds.car)} por carro`, "img/event/prize-urus.webp") : ""}
-      ${outs ? evRow(`Algum traje dourado (${outs} restantes)`, outTH, `${oneIn(E.boost.outfit/E.odds.outfitGolden)} por traje`, "img/event/25303.jpg") : ""}
-      ${mainTH != null ? evRow(`${mainItem.name} (skin que você usa)`, mainTH, "só ela", mainItem.img, true) : ""}
-      <p class="ev-tip">Dica: na Hora do Tesouro cada minuto conta 1,5× a 10×. Pouse onde tem muito baú (aba Mapa) e não perca tempo no fim da partida.</p>`;
+    $("#ev-hour").innerHTML = `<h3>${t("Hora do Tesouro")} <span class="h3-sub">${evWhen(th.start)} – ${evHour(th.end)}</span></h3>
+      <p class="ev-p">${t("Jogando a janela inteira no seu ritmo ({0} baús/h) você abre <b>~{1} baús</b>.", Math.round(S.perHour), fmtN(n))}
+        ${t("Cada baú vale <b>{0}×</b> pro token, <b>{1}×</b> pros carros e <b>{2}×</b> pros trajes dourados.", E.boost.token, E.boost.car, E.boost.outfit)}</p>
+      ${evRow(t("Token (Acesso à Loja Pirata)"), tokTH, t("sem o bônus seria {0}", pct(tokNorm)), E.token.img)}
+      ${cars ? evRow(t("Algum carro dourado ({0} restantes)", cars), carTH, t("{0} por carro", oneIn(E.boost.car/E.odds.car)), "img/event/prize-urus.webp") : ""}
+      ${outs ? evRow(t("Algum traje dourado ({0} restantes)", outs), outTH, t("{0} por traje", oneIn(E.boost.outfit/E.odds.outfitGolden)), "img/event/25303.jpg") : ""}
+      ${mainTH != null ? evRow(t("{0} (skin que você usa)", tx(mainItem.name)), mainTH, t("só ela"), mainItem.img, true) : ""}
+      <p class="ev-tip">${t("Dica: na Hora do Tesouro cada minuto conta 1,5× a 10×. Pouse onde tem muito baú (aba Mapa) e não perca tempo no fim da partida.")}</p>`;
   } else {
-    $("#ev-hour").innerHTML = `<h3>Hora do Tesouro</h3><p class="ev-p">Não há mais Horas do Tesouro anunciadas.</p>`;
+    $("#ev-hour").innerHTML = `<h3>${t("Hora do Tesouro")}</h3><p class="ev-p">${t("Não há mais Horas do Tesouro anunciadas.")}</p>`;
   }
 
   // ---- Projeção até o fim ----
@@ -635,41 +632,41 @@ function renderEvent(){
   const futMatches = pace * daysLeft, fut = futMatches * S.perMatch;
   const carsL = left("car").length;
   const opts = [...new Set([...EV_PACES, Math.max(1, Math.round(S.perDay))])].sort((a,b)=>a-b);
-  $("#ev-proj").innerHTML = `<h3>Até o fim do evento <span class="h3-sub">${ended ? "encerrado" : `faltam ${dur(E.end-now)}`}</span></h3>
-    <div class="ev-pace">Partidas por dia: ${opts.map(o=>`<button class="ev-chip ${o===pace?"on":""}" data-pace="${o}">${o}${o===Math.max(1,Math.round(S.perDay))?"<small>seu ritmo</small>":""}</button>`).join("")}<span class="btn-a">A</span></div>
-    <p class="ev-p">${fmtN(futMatches)} partidas → <b>~${fmtN(fut)} baús</b> a mais (fora a Hora do Tesouro).</p>
-    ${evRow("Token daqui até o fim", atLeastOne(pTok, fut), `na temporada toda: ${pct(atLeastOne(pTok, nAll + fut))}`, E.token.img)}
-    ${carsL ? evRow(`Algum carro dourado (${carsL} restantes)`, atLeastOne(1/E.odds.car, fut*carsL), "", "img/event/prize-g-class-2.webp") : ""}
-    ${mainItem && !mainItem.isFound ? evRow(`${mainItem.name} (skin que você usa)`, atLeastOne(1/E.odds.outfitGolden, fut), "", mainItem.img, true) : ""}`;
+  $("#ev-proj").innerHTML = `<h3>${t("Até o fim do evento")} <span class="h3-sub">${ended ? t("encerrado") : t("faltam {0}", dur(E.end-now))}</span></h3>
+    <div class="ev-pace">${t("Partidas por dia:")} ${opts.map(o=>`<button class="ev-chip ${o===pace?"on":""}" data-pace="${o}">${o}${o===Math.max(1,Math.round(S.perDay))?`<small>${t("seu ritmo")}</small>`:""}</button>`).join("")}<span class="btn-a">A</span></div>
+    <p class="ev-p">${t("{0} partidas → <b>~{1} baús</b> a mais (fora a Hora do Tesouro).", fmtN(futMatches), fmtN(fut))}</p>
+    ${evRow(t("Token daqui até o fim"), atLeastOne(pTok, fut), t("na temporada toda: {0}", pct(atLeastOne(pTok, nAll + fut))), E.token.img)}
+    ${carsL ? evRow(t("Algum carro dourado ({0} restantes)", carsL), atLeastOne(1/E.odds.car, fut*carsL), "", "img/event/prize-g-class-2.webp") : ""}
+    ${mainItem && !mainItem.isFound ? evRow(t("{0} (skin que você usa)", tx(mainItem.name)), atLeastOne(1/E.odds.outfitGolden, fut), "", mainItem.img, true) : ""}`;
   document.querySelectorAll("#ev-proj .ev-chip").forEach(b => b.onclick = () => { EV_PACE = +b.dataset.pace; renderEvent(); });
 
   // ---- choque de realidade ----
   const need = p => Math.log(0.5)/Math.log1p(-p);
   const n50 = need(pTok), m50 = n50/(S.perMatch||1), d50 = m50/(pace||1);
   const nAny = Math.log(0.5)/Math.log1p(-1/21);
-  $("#ev-real").innerHTML = `<h3>Choque de realidade</h3>
+  $("#ev-real").innerHTML = `<h3>${t("Choque de realidade")}</h3>
     <div class="ev-real">
-      <div><b>${fmtN(n50)}</b><span>baús pra ter 50% de chance do token</span></div>
-      <div><b>${fmtN(m50)}</b><span>partidas no seu ritmo (${r1(S.perMatch)} baús cada)</span></div>
-      <div><b>${d50 >= 365 ? r1(d50/365).toString().replace(".",",") + " anos" : fmtN(d50) + " dias"}</b><span>jogando ${pace} partidas por dia</span></div>
-      <div><b>1 em 21</b><span>baús tem <i>algum</i> tesouro (50% de chance a cada ${fmtN(nAny)} baús) — quase sempre bugiganga ou tela</span></div>
+      <div><b>${fmtN(n50)}</b><span>${t("baús pra ter 50% de chance do token")}</span></div>
+      <div><b>${fmtN(m50)}</b><span>${t("partidas no seu ritmo ({0} baús cada)", r1(S.perMatch))}</span></div>
+      <div><b>${d50 >= 365 ? t("{0} anos", r1(d50/365).toString().replace(".", DEC)) : t("{0} dias", fmtN(d50))}</b><span>${t("jogando {0} partidas por dia", pace)}</span></div>
+      <div><b>${t("1 em {0}", 21)}</b><span>${t("baús tem <i>algum</i> tesouro (50% de chance a cada {0} baús) — quase sempre bugiganga ou tela", fmtN(nAny))}</span></div>
     </div>
-    <p class="ev-tip">Abrir mais baús não “acumula” sorte: cada baú é um sorteio novo. O que muda a sua chance é a quantidade de baús — por isso a Hora do Tesouro e pousos com muitos baús fazem diferença.</p>`;
+    <p class="ev-tip">${t("Abrir mais baús não “acumula” sorte: cada baú é um sorteio novo. O que muda a sua chance é a quantidade de baús — por isso a Hora do Tesouro e pousos com muitos baús fazem diferença.")}</p>`;
 
   // ---- tesouros por semana ----
-  $("#ev-found-sub").textContent = `chance de cada um já ter caído pra você · clique pra marcar o que achou`;
+  $("#ev-found-sub").textContent = t("chance de cada um já ter caído pra você · clique pra marcar o que achou");
   $("#ev-weeks").innerHTML = E.weeks.map((wk, w) => {
-    const start = new Date(E.weekStarts[w]).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
+    const start = ddmm(new Date(E.weekStarts[w]));
     const cur = now >= E.weekStarts[w] && (w+1 >= E.weekStarts.length || now < E.weekStarts[w+1]);
     return `<div class="ev-week ${cur?"cur":""}">
-      <div class="ev-wh" style="background-image:url(${wk.crew})"><b>SEMANA ${w+1}</b><span>${start}${cur?" · ATUAL":""}</span></div>
+      <div class="ev-wh" style="background-image:url(${wk.crew})"><b>${t("SEMANA {0}", w+1)}</b><span>${start}${cur?" · "+t("ATUAL"):""}</span></div>
       ${items.filter(i=>i.w===w).map(i => `
-        <button class="ev-item k-${i.kind} ${i.isFound?"found":""} ${i.isMain?"main":""}" data-id="${i.id}" title="${i.isFound?"Desmarcar":"Marcar como achado"}">
+        <button class="ev-item k-${i.kind} ${i.isFound?"found":""} ${i.isMain?"main":""}" data-id="${i.id}" title="${i.isFound?t("Desmarcar"):t("Marcar como achado")}">
           <img src="${i.img}" alt="" loading="lazy">
           <div class="ev-it">
-            <div class="ev-in">${esc(i.name)}</div>
-            <div class="ev-ik">${i.sub || E.kinds[i.kind]}${i.isMain?` <em>VOCÊ USA · ${i.uses}×</em>`:""}</div>
-            <div class="ev-io">${i.isFound ? "✔ ACHEI" : `${oneIn(i.pNow)} agora · você: <b>${pct(i.had)}</b>`}</div>
+            <div class="ev-in">${esc(tx(i.name))}</div>
+            <div class="ev-ik">${tx(i.sub || E.kinds[i.kind])}${i.isMain?` <em>${t("VOCÊ USA · {0}×", i.uses)}</em>`:""}</div>
+            <div class="ev-io">${i.isFound ? "✔ " + t("ACHEI") : t("{0} agora · você: <b>{1}</b>", oneIn(i.pNow), pct(i.had))}</div>
           </div>
         </button>`).join("")}
     </div>`;
@@ -678,8 +675,7 @@ function renderEvent(){
     const f = evFound(); if(f[b.dataset.id]) delete f[b.dataset.id]; else f[b.dataset.id] = Date.now();
     localStorage.setItem(EV_FOUND_KEY, JSON.stringify(f)); renderEvent();
   });
-  $("#ev-src").innerHTML = `Chances oficiais da Epic (partida normal) · datas e tesouros: fortnite.gg/treasure-hunt · horários no seu fuso.
-    Conta todo baú que o replay registrou (abertos e quebrados); se quebrar baú não valer pro evento, a chance real é um pouco menor.`;
+  $("#ev-src").innerHTML = t("EV_SRC");
   animateCounts($("#page-event"));
 }
 
@@ -691,8 +687,8 @@ function evRow(label, p, sub, img, hl){
 /* ---------- Ranking online ---------- */
 const RK = {mode: "all", period: "30d", res: null, key: "", t: 0, busy: false};
 const RK_MODES = ["all", "solo", "duo", "trio", "squad"];
-const RK_MODE_PT = {all: "todos os modos", solo: "solo", duo: "dupla", trio: "trio", squad: "quarteto"};
-const fmt1 = v => (Math.round(v*10)/10).toLocaleString("pt-BR", {minimumFractionDigits: 1, maximumFractionDigits: 1});
+const RK_MODE_NAME = {all: t("todos os modos"), solo: t("solo"), duo: t("dupla"), trio: t("trio"), squad: t("quarteto")};
+const fmt1 = v => (Math.round(v*10)/10).toLocaleString(LOC, {minimumFractionDigits: 1, maximumFractionDigits: 1});
 
 async function rkFetch(force){
   const key = RK.mode + "|" + RK.period;
@@ -702,7 +698,7 @@ async function rkFetch(force){
     const r = await fetch(`/api/ranking?mode=${RK.mode}&period=${RK.period}`, {cache: "no-store"});
     const res = await r.json();
     if(key === RK.mode + "|" + RK.period){ RK.res = res; RK.key = key; RK.t = Date.now(); }
-  }catch(e){ RK.res = {error: "sem conexão com o Chest HUD"}; }
+  }catch(e){ RK.res = {error: t("sem conexão com o Chest HUD")}; }
   RK.busy = false;
   if(PAGE === "rank") renderRank();
   if(RK.key !== RK.mode + "|" + RK.period) rkFetch(true);   // trocou o filtro enquanto carregava
@@ -722,30 +718,31 @@ function renderRank(){
   const R = fresh ? RK.res : null, rk = R && R.ranking, st = (RK.res && RK.res.state) || {}, me = rk && rk.me;
   const off = st.enabled === false;
   const rkInfo = id => (R && R.skinInfo && R.skinInfo[id]) || skinInfo(id);
-  const where = `${RK.mode === "all" ? "" : " em " + RK_MODE_PT[RK.mode]}${RK.period === "30d" ? " nos últimos 30 dias" : ""}`;
+  const where = `${RK.mode === "all" ? "" : t(" em {0}", RK_MODE_NAME[RK.mode])}${RK.period === "30d" ? t(" nos últimos 30 dias") : ""}`;
   $("#rk-sub").textContent = rk
-    ? `Média de baús por partida · ${RK_MODE_PT[RK.mode]} · ${RK.period === "30d" ? "últimos 30 dias" : "desde o início"} · mínimo ${rk.min} partidas · ${rk.total} no ranking`
-    : "Média de baús por partida";
+    ? t("Média de baús por partida · {0} · {1} · mínimo {2} partidas · {3} no ranking", RK_MODE_NAME[RK.mode],
+        RK.period === "30d" ? t("últimos 30 dias") : t("desde o início"), rk.min, rk.total)
+    : t("Média de baús por partida");
 
   // card "você"
   let you;
   if(off){
-    you = `<div class="rk-you off"><div class="rk-you-l">VOCÊ</div><b>Fora do ranking</b>
-      <span>Ligue "Participar do ranking" lá embaixo para aparecer.</span>`;
+    you = `<div class="rk-you off"><div class="rk-you-l">${t("VOCÊ")}</div><b>${t("Fora do ranking")}</b>
+      <span>${t('Ligue "Participar do ranking" lá embaixo para aparecer.')}</span>`;
   } else if(!rk){
-    you = `<div class="rk-you"><div class="rk-you-l">VOCÊ</div><b class="rk-wait">${R && R.error ? "Sem conexão" : "Carregando…"}</b>`;
+    you = `<div class="rk-you"><div class="rk-you-l">${t("VOCÊ")}</div><b class="rk-wait">${R && R.error ? t("Sem conexão") : t("Carregando…")}</b>`;
   } else if(me && me.rank){
-    you = `<div class="rk-you"><div class="rk-you-l">SUA POSIÇÃO</div>
-      <div class="rk-you-pos"><small>#</small>${me.rank}<em>de ${rk.total}</em></div>
-      <span><b>${fmt1(me.avg)}</b> baús por partida · ${me.n} partidas · recorde ${me.best}</span>`;
+    you = `<div class="rk-you"><div class="rk-you-l">${t("SUA POSIÇÃO")}</div>
+      <div class="rk-you-pos"><small>#</small>${me.rank}<em>${t("de {0}", rk.total)}</em></div>
+      <span>${t("<b>{0}</b> baús por partida · {1} partidas · recorde {2}", fmt1(me.avg), me.n, me.best)}</span>`;
   } else {
     const n = (me && me.n) || 0, need = rk.min;
-    you = `<div class="rk-you"><div class="rk-you-l">VOCÊ</div>
-      <b>${n ? `Faltam ${need - n} partida${need - n > 1 ? "s" : ""}` : "Ainda sem partidas aqui"}</b>
+    you = `<div class="rk-you"><div class="rk-you-l">${t("VOCÊ")}</div>
+      <b>${n ? t(need - n > 1 ? "Faltam {0} partidas" : "Falta {0} partida", need - n) : t("Ainda sem partidas aqui")}</b>
       <div class="xp-bar"><i style="width:${Math.min(100, n / need * 100)}%"></i></div>
-      <span>${n} de ${need} partidas${where} para entrar no ranking</span>`;
+      <span>${t("{0} de {1} partidas{2} para entrar no ranking", n, need, where)}</span>`;
   }
-  if(!off && st.state === "syncing") you += `<p class="rk-sync">Enviando suas partidas…${st.pending ? " faltam " + st.pending : ""}</p>`;
+  if(!off && st.state === "syncing") you += `<p class="rk-sync">${t("Enviando suas partidas…")}${st.pending ? " " + t("faltam {0}", st.pending) : ""}</p>`;
   you += `</div>`;
 
   // pódio (2º, 1º, 3º)
@@ -758,35 +755,34 @@ function renderRank(){
       <img src="${skinUrl(r.skin)}" alt="" onerror="this.style.visibility='hidden'">
       <div class="rk-medal ${medal[r.rank - 1]}">${r.rank}</div>
       <div class="rk-pod-band"><div class="rk-pod-name">${esc(r.name)}</div>
-        <div class="rk-pod-avg">${fmt1(r.avg)}<small>baús / partida</small></div>
-        <div class="rk-pod-n">${r.n} partidas · recorde ${r.best}</div></div></div>`;
+        <div class="rk-pod-avg">${fmt1(r.avg)}<small>${t("baús / partida")}</small></div>
+        <div class="rk-pod-n">${t("{0} partidas · recorde {1}", r.n, r.best)}</div></div></div>`;
   }).join("");
   $("#rk-top").innerHTML = you + (rows.length ? `<div class="rk-podium">${pod}</div>` : "");
 
   // tabela
   let body;
-  if(R && R.error && !rk) body = `<p class="sub">Não deu para carregar o ranking agora (${esc(R.error)}). Tenta de novo em instantes.</p>`;
-  else if(!rk) body = `<p class="sub">Carregando…</p>`;
-  else if(!rows.length) body = `<p class="sub">Ninguém tem ${rk.min} partidas${where} ainda. Seja o primeiro!</p>`;
-  else body = `<div class="hist rk-list"><table><thead><tr><th>#</th><th>Jogador</th><th>Média</th><th>Partidas</th><th>Recorde</th><th>Vitórias</th></tr></thead><tbody>
+  if(R && R.error && !rk) body = `<p class="sub">${t("Não deu para carregar o ranking agora ({0}). Tenta de novo em instantes.", esc(R.error))}</p>`;
+  else if(!rk) body = `<p class="sub">${t("Carregando…")}</p>`;
+  else if(!rows.length) body = `<p class="sub">${t("Ninguém tem {0} partidas{1} ainda. Seja o primeiro!", rk.min, where)}</p>`;
+  else body = `<div class="hist rk-list"><table><thead><tr><th>#</th><th>${t("Jogador")}</th><th>${t("Média")}</th><th>${t("Partidas")}</th><th>${t("Recorde")}</th><th>${t("Vitórias")}</th></tr></thead><tbody>
     ${rows.map(r => `<tr class="${me && me.id === r.id ? "sel" : ""}"><td class="num ${r.rank <= 3 ? "gold" : ""}">${r.rank}</td>
       <td class="h-skin rk-name"><img src="${skinUrl(r.skin, "smallicon")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">${esc(r.name)}</td>
       <td class="num gold">${fmt1(r.avg)}</td><td class="num">${r.n}</td><td class="num">${r.best}</td><td class="num">${r.wins || "–"}</td></tr>`).join("")}
     </tbody></table></div>`;
-  $("#rk-table").innerHTML = `<h3>Top 100 <span class="h3-sub">${rk ? "atualiza a cada minuto" : ""}</span></h3>${body}`;
+  $("#rk-table").innerHTML = `<h3>Top 100 <span class="h3-sub">${rk ? t("atualiza a cada minuto") : ""}</span></h3>${body}`;
 
   // participar
   $("#rk-opt").innerHTML = `<label class="rk-switch"><input type="checkbox" id="rk-on" ${off ? "" : "checked"}><i></i>
-      <b>Participar do ranking</b></label>
-    <p>Envia para o ranking o seu <b>nick</b>, a <b>skin</b> e, de cada partida, o horário, a duração, o modo, a colocação e quando você abriu cada baú.
-      Nada além disso — o ID da sua conta Epic não sai do PC. Desligando, suas partidas são apagadas do ranking.
+      <b>${t("Participar do ranking")}</b></label>
+    <p>${t("RK_PRIVACY")}
       ${st.error && !off ? `<br><span class="rk-err">⚠ ${esc(st.error)}</span>` : ""}</p>`;
   $("#rk-on").onchange = async e => {
     const on = e.target.checked;
-    if(!on && !confirm("Sair do ranking? Suas partidas serão apagadas do ranking online.")){ e.target.checked = true; return; }
+    if(!on && !confirm(t("Sair do ranking? Suas partidas serão apagadas do ranking online."))){ e.target.checked = true; return; }
     try{
       const r = await (await fetch("/api/ranking", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({enabled: on})})).json();
-      if(!r.ok && r.error) alert("Não deu para sair do ranking agora: " + r.error);
+      if(!r.ok && r.error) alert(t("Não deu para sair do ranking agora: {0}", r.error));
     }catch(err){}
     RK.t = 0;
     setTimeout(() => rkFetch(true), on ? 5000 : 300);
@@ -813,20 +809,20 @@ function barChart(vals,labels,color){
 
 function lineChart(vals){
   const W=560,H=240,pl=42,pr=14,pt=28,pb=26, iw=W-pl-pr, ih=H-pt-pb;
-  if(vals.length<2) return `<svg viewBox="0 0 ${W} ${H}"><text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#7f9fd6" font-size="12">Precisa de mais partidas</text></svg>`;
+  if(vals.length<2) return `<svg viewBox="0 0 ${W} ${H}"><text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#7f9fd6" font-size="12">${t("Precisa de mais partidas")}</text></svg>`;
   const mn=Math.min(...vals), mx=Math.max(...vals), rng=(mx-mn)||1, step=iw/(vals.length-1);
   const pts=vals.map((v,i)=>[pl+i*step, pt+ih*((v-mn)/rng)]);
   let grid="";for(let i=0;i<=3;i++){const y=pt+ih*i/3;grid+=`<line x1="${pl}" y1="${y}" x2="${W-pr}" y2="${y}" stroke="rgba(255,255,255,.08)"/>`;}
   const line=pts.map((p,i)=>(i?"L":"M")+p[0]+" "+p[1]).join(" ");
   const area=`M${pl} ${pt+ih} `+pts.map(p=>`L${p[0]} ${p[1]}`).join(" ")+` L${pts.at(-1)[0]} ${pt+ih} Z`;
   const dots=pts.map(p=>`<rect x="${p[0]-4}" y="${p[1]-4}" width="8" height="8" transform="rotate(45 ${p[0]} ${p[1]})" fill="${C.gold}"/>`).join("");
-  const trend = vals.at(-1)<vals[0]?"melhorando":vals.at(-1)>vals[0]?"piorando":"estável";
+  const trend = vals.at(-1)<vals[0]?t("melhorando"):vals.at(-1)>vals[0]?t("piorando"):t("estável");
   return `<svg viewBox="0 0 ${W} ${H}"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stop-color="${C.blue}" stop-opacity=".4"/><stop offset="1" stop-color="${C.blue}" stop-opacity="0"/></linearGradient></defs>
     ${grid}<path d="${area}" fill="url(#ag)"/><path d="${line}" fill="none" stroke="${C.blue}" stroke-width="2.6" stroke-linejoin="round"/>${dots}
-    <text x="${pl}" y="${pt-12}" fill="${C.green}" font-size="10" font-weight="700">melhor ${mn}s</text>
-    <text x="${pl}" y="${pt+ih+18}" fill="${C.red}" font-size="10" font-weight="700">pior ${mx}s</text>
-    <text x="${W-pr}" y="${pt-12}" text-anchor="end" fill="#a9c6f5" font-size="10" font-weight="700">tendência: ${trend}</text></svg>`;
+    <text x="${pl}" y="${pt-12}" fill="${C.green}" font-size="10" font-weight="700">${t("melhor {0}s", mn)}</text>
+    <text x="${pl}" y="${pt+ih+18}" fill="${C.red}" font-size="10" font-weight="700">${t("pior {0}s", mx)}</text>
+    <text x="${W-pr}" y="${pt-12}" text-anchor="end" fill="#a9c6f5" font-size="10" font-weight="700">${t("tendência: {0}", trend)}</text></svg>`;
 }
 
 /* ---------- Mapa de Loot ---------- */
@@ -839,7 +835,7 @@ function heatColor(ratio){
 
 function renderMap(){
   const cv = $("#map-canvas");
-  if(!MAP || !MAP.bounds){ $("#map-sub").textContent = "mapa indisponível (sem internet?)"; return; }
+  if(!MAP || !MAP.bounds){ $("#map-sub").textContent = t("mapa indisponível (sem internet?)"); return; }
   const b = MAP.bounds, tr = MAP.transform;
   const aspect = (b[3]-b[1])/(b[2]-b[0]);
   const cardW = (cv.parentElement.clientWidth || 800) - 32;
@@ -872,8 +868,8 @@ function renderMap(){
     g.fillStyle=p.land?"rgba(210,216,230,.9)":"#ffffff";
     g.fillText(p.name, x, y-7); }
   g.shadowBlur=0;
-  $("#map-sub").textContent = `${pts.length} baús posicionados nesta partida · mapa v${MAP.version}`;
-  $("#map-legend").innerHTML = `<span class="lg"><i class="ds"></i> aberto</span><span class="lg"><i class="ds o"></i> quebrado</span>`;
+  $("#map-sub").textContent = t("{0} baús posicionados nesta partida · mapa v{1}", pts.length, MAP.version);
+  $("#map-legend").innerHTML = `<span class="lg"><i class="ds"></i> ${t("aberto")}</span><span class="lg"><i class="ds o"></i> ${t("quebrado")}</span>`;
 }
 
 function renderSpawnGrid(g,W,H,b){
@@ -907,12 +903,12 @@ function renderSpawnGrid(g,W,H,b){
     }
   }
   g.textBaseline = "alphabetic";
-  $("#map-sub").textContent = `${chests.length} baús no mapa · grade ${COLS}×${ROWS} · pouse no vermelho · mapa v${MAP.version}`;
+  $("#map-sub").textContent = t("{0} baús no mapa · grade {1}×{2} · pouse no vermelho · mapa v{3}", chests.length, COLS, ROWS, MAP.version);
   $("#map-legend").innerHTML =
-    `<span class="lg"><i class="sq" style="background:#ff3034"></i> muitos baús</span>`+
-    `<span class="lg"><i class="sq" style="background:#ff7824"></i> médio</span>`+
-    `<span class="lg"><i class="sq" style="background:#ffc448"></i> bom</span>`+
-    `<span class="lg">${redCells} zona${redCells===1?"":"s"} quente${redCells===1?"":"s"}</span>`;
+    `<span class="lg"><i class="sq" style="background:#ff3034"></i> ${t("muitos baús")}</span>`+
+    `<span class="lg"><i class="sq" style="background:#ff7824"></i> ${t("médio")}</span>`+
+    `<span class="lg"><i class="sq" style="background:#ffc448"></i> ${t("bom")}</span>`+
+    `<span class="lg">${t(redCells===1 ? "{0} zona quente" : "{0} zonas quentes", redCells)}</span>`;
 }
 
 /* ---------- interação ---------- */
@@ -934,7 +930,7 @@ function setMapMode(mode){
 document.querySelectorAll("#map-seg .seg-btn").forEach(b=>b.addEventListener("click",()=>setMapMode(b.dataset.mode)));
 let _rz; window.addEventListener("resize",()=>{clearTimeout(_rz);_rz=setTimeout(()=>{if(PAGE==="map")renderMap();},150);});
 $("#folder-btn").addEventListener("click",async()=>{
-  const p = prompt("Caminho da pasta de replays (Demos):", DATA?.demosDir||"");
+  const p = prompt(t("Caminho da pasta de replays (Demos):"), DATA?.demosDir||"");
   if(p){await fetch("/api/folder",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:p})}); SIG=""; load();}
 });
 

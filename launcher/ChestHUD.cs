@@ -3,6 +3,7 @@
 // Compilar: launcher\build.ps1
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Net.Sockets;
 using System.Windows.Forms;
@@ -12,6 +13,8 @@ static class ChestHUD
     const string DevDir = @"E:\SITES\FORTNITE\chest-hud";
     const int Port = 8787;
     const string Url = "http://localhost:8787/";
+    // mensagens em português no Windows em português; em inglês nos outros (igual ao app)
+    static readonly bool Pt = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "pt";
 
     [STAThread]
     static void Main(string[] args)
@@ -24,7 +27,8 @@ static class ChestHUD
         string server = Path.Combine(dir, "server.py");
         if (!File.Exists(server))
         {
-            MessageBox.Show("Não achei os arquivos do Chest HUD.\nReinstale o programa.", "Chest HUD",
+            MessageBox.Show(Pt ? "Não achei os arquivos do Chest HUD.\nReinstale o programa."
+                               : "Couldn't find the Chest HUD files.\nPlease reinstall the program.", "Chest HUD",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
@@ -43,7 +47,7 @@ static class ChestHUD
         try { Process.Start(psi); }
         catch (Exception e)
         {
-            MessageBox.Show("Não consegui iniciar o Chest HUD:\n" + e.Message, "Chest HUD",
+            MessageBox.Show((Pt ? "Não consegui iniciar o Chest HUD:\n" : "Couldn't start Chest HUD:\n") + e.Message, "Chest HUD",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }

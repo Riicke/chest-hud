@@ -18,6 +18,7 @@ de loot e a sua evolução partida a partida.
 - Funciona com **controle** (LB/RB abas, LT/RT partidas, A ação, B minimizar, Y fechar). As dicas
   de controle somem quando você usa mouse ou teclado, igual no jogo.
 - Quando a partida acaba, a janela abre sozinha, maximizada, por cima do jogo.
+- Em **português ou inglês**, conforme o idioma do Windows (instalador incluído).
 
 O app só lê os arquivos de replay e o log do Fortnite. Não mexe nos arquivos do jogo e não pede login.
 Da internet ele baixa as imagens das skins ([fortnite-api.com](https://fortnite-api.com)) e o mapa
@@ -67,6 +68,7 @@ as últimas 100).
 | `skins.py` | Descobre a skin de cada jogador pelo log do Fortnite e baixa as imagens. |
 | `updater.py` | Atualização automática pelas Releases do GitHub. |
 | `ranking.py` | Envia as partidas para o ranking online e busca o ranking. |
+| `i18n.py`, `web/i18n.js` | Idioma (pt/en) pelo idioma do Windows; textos em inglês da interface. Para testar: `CHESTHUD_LANG=en`. |
 | `ranking-server/` | Servidor do ranking (Python + SQLite em Docker, atrás do Traefik). Veja abaixo. |
 | `web/` | A interface (HTML/CSS/JS puro). |
 | `parser/ChestJson/` | Programa C# (.NET 8) que lê um replay e devolve o JSON da partida. |

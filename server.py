@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import core
+import i18n
 import ranking
 import skins
 import updater
@@ -64,7 +65,7 @@ _demos_dir = _config.get("demos_dir", str(core.DEFAULT_DEMOS))
 _hist = core.load_json(core.HISTORY_FILE, {"matches": {}, "processed": []})
 _matches = _hist.get("matches", {})
 _processed = _hist.get("processed", [])
-_status = {"text": "iniciando..."}
+_status = {"text": i18n.t("iniciando...", "starting...")}
 
 
 def _persist():
@@ -237,8 +238,7 @@ def _on_match(key, match, live=False):
         if key not in _processed:
             _processed.append(key)
         _persist()
-        name = next((m.get("playerName") for m in _matches.values() if m.get("playerName")), "?")
-        _status["text"] = f"vigiando - {len(_matches)} partidas - jogador: {name}"
+        _status["text"] = _watching_text()
     if live and match is not None:
         print(f"[match] partida nova: {len(match.get('chests', []))} baus")
         try:
@@ -248,6 +248,12 @@ def _on_match(key, match, live=False):
         ranking.kick()       # manda a partida nova pro ranking
         if _config.get("raise_on_match", True):
             raise_hud_window()
+
+
+def _watching_text():
+    name = next((m.get("playerName") for m in _matches.values() if m.get("playerName")), "?")
+    return i18n.t(f"vigiando - {len(_matches)} partidas - jogador: {name}",
+                  f"watching - {len(_matches)} matches - player: {name}")
 
 
 def _snapshot():
@@ -274,7 +280,8 @@ def _upgrade_history():
         p = core.Path(_demos_dir) / fname
         if not p.exists():
             continue
-        _status["text"] = f"atualizando KDA e skins ({i + 1}/{len(todo)})..."
+        _status["text"] = i18n.t(f"atualizando KDA e skins ({i + 1}/{len(todo)})...",
+                                 f"updating KDA and skins ({i + 1}/{len(todo)})...")
         res = core.analyze_replay(p)
         if res.get("status") == "ok" and res.get("match"):
             nm = res["match"]
@@ -288,7 +295,7 @@ def _upgrade_history():
     with _lock:
         _persist()
     _status["upgrading"] = False
-    _status["text"] = "vigiando"
+    _status["text"] = i18n.t("vigiando", "watching")
     _on_status("")
     print("[upgrade] concluido")
 
@@ -298,9 +305,8 @@ def _on_status(text):
         return
     if text:
         _status["text"] = text
-    elif not _status["text"].startswith("vigiando -"):
-        name = next((m.get("playerName") for m in _matches.values() if m.get("playerName")), "?")
-        _status["text"] = f"vigiando - {len(_matches)} partidas - jogador: {name}"
+    elif not _status["text"].startswith(i18n.t("vigiando -", "watching -")):
+        _status["text"] = _watching_text()
 
 
 _watcher = core.Watcher(_demos_dir, _processed, _on_match, _on_status)
@@ -366,8 +372,11 @@ class Handler(BaseHTTPRequestHandler):
                 skins.want(ids)
                 out["skinInfo"] = skins.infos(ids)
             except Exception as e:
-                out["error"] = str(e)[:200] or "sem conexão"
+                out["error"] = str(e)[:200] or i18n.t("sem conexão", "no connection")
             self._send(200, json.dumps(out, ensure_ascii=False))
+            return
+        if path == "/lang.js":
+            self._send(200, f'window.LANG = "{i18n.LANG}";', "text/javascript; charset=utf-8")
             return
         if path == "/api/map":
             data = get_map_data()
@@ -409,7 +418,7 @@ class Handler(BaseHTTPRequestHandler):
                 _config["demos_dir"] = newdir
                 core.save_json(core.CONFIG_FILE, _config)
                 _watcher.set_demos_dir(newdir)
-                _status["text"] = "pasta alterada"
+                _status["text"] = i18n.t("pasta alterada", "folder changed")
             self._send(200, json.dumps({"ok": True, "demosDir": str(_demos_dir)}))
             return
         self._send(404, "nao encontrado", "text/plain; charset=utf-8")

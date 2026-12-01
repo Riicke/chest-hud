@@ -18,6 +18,8 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 
+import i18n
+
 REPO = "Riicke/chest-hud"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 APP_DIR = Path(__file__).resolve().parent
@@ -116,7 +118,7 @@ def _apply():
         got = 0
         with _get(url, timeout=60) as r:
             if not _host_ok(r.geturl()):
-                raise RuntimeError("download veio de um endereço inesperado")
+                raise RuntimeError(i18n.t("download veio de um endereço inesperado", "download came from an unexpected address"))
             with open(dest, "wb") as f:
                 while True:
                     chunk = r.read(256 * 1024)
@@ -128,9 +130,9 @@ def _apply():
                     if size:
                         _set(progress=round(got * 100 / size))
         if size and got != size:
-            raise RuntimeError("download incompleto")
+            raise RuntimeError(i18n.t("download incompleto", "incomplete download"))
         if digest.startswith("sha256:") and digest[7:].lower() != h.hexdigest():
-            raise RuntimeError("o arquivo baixado não confere (sha256)")
+            raise RuntimeError(i18n.t("o arquivo baixado não confere (sha256)", "the downloaded file does not match (sha256)"))
         _set(state="installing", progress=100)
         print(f"[update] instalando {dest.name}")
         flags = 0x00000008 | 0x00000200 if os.name == "nt" else 0   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
