@@ -85,7 +85,7 @@ static class ChestHUD
         {
             if (File.Exists(exe))
             {
-                try { Process.Start(exe, "--app=" + Url + " --new-window"); return; } catch { }
+                try { Process.Start(exe, "--app=" + Url + " --new-window --start-maximized"); return; } catch { }
             }
         }
         Process.Start(Url);

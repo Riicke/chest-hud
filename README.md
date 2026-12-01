@@ -1,5 +1,7 @@
 # Chest HUD — Fortnite
 
+Desenvolvido por [@hen.riicke](https://www.instagram.com/hen.riicke/)
+
 Painel gratuito que lê os **replays** do Fortnite no seu PC e mostra, assim que a partida
 termina, quantos baús você abriu e quebrou, o tempo entre eles, o K/D/A, o esquadrão, o mapa
 de loot e a sua evolução partida a partida.
@@ -10,7 +12,9 @@ de loot e a sua evolução partida a partida.
 - **Mapa**: onde ficam os baús e onde você abriu cada um.
 - **Carreira**: totais, médias, vitórias, K/D e o armário com as skins que você usou.
 - **Tesouro**: chances reais do evento Caça ao Tesouro com base nos baús que você abriu.
-- Funciona com **controle** (LB/RB abas, LT/RT partidas, A ação, B minimizar, Y fechar).
+- Funciona com **controle** (LB/RB abas, LT/RT partidas, A ação, B minimizar, Y fechar). As dicas
+  de controle somem quando você usa mouse ou teclado, igual no jogo.
+- Quando a partida acaba, a janela abre sozinha, maximizada, por cima do jogo.
 
 Nada sai do seu PC: o app só lê os arquivos de replay e o log do Fortnite. Ele baixa da
 internet apenas imagens das skins ([fortnite-api.com](https://fortnite-api.com)) e o mapa

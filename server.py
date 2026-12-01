@@ -101,8 +101,7 @@ def raise_hud_window():
         HWND_TOPMOST, HWND_NOTOPMOST, SWP = -1, -2, 0x0001 | 0x0002  # NOMOVE|NOSIZE
         raised = 0
         for hwnd in found:
-            if u.IsIconic(hwnd):
-                u.ShowWindow(hwnd, 9)        # SW_RESTORE
+            u.ShowWindow(hwnd, 3)            # SW_SHOWMAXIMIZED: abre grande, mesmo se estava minimizado/pequeno
             u.BringWindowToTop(hwnd)
             u.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP)
             ok = u.SetForegroundWindow(hwnd)
@@ -398,7 +397,7 @@ def open_app_window(url):
     for exe in cands:
         if exe and os.path.exists(exe):
             try:
-                subprocess.Popen([exe, f"--app={url}", "--new-window"])
+                subprocess.Popen([exe, f"--app={url}", "--new-window", "--start-maximized"])
                 return
             except Exception:
                 pass

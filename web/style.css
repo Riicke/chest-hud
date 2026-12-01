@@ -37,6 +37,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .brand-ic{width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
 .brand-txt{font-family:var(--fn);font-size:22px;letter-spacing:.5px;transform:skewX(-6deg)}
 .brand-txt b{color:var(--yellow);font-weight:400}
+.brand-col{display:flex;flex-direction:column;min-width:0;line-height:1.05}
+.brand-credit{font-size:10px;font-weight:600;letter-spacing:.2px;color:var(--faint);text-decoration:none;margin-top:3px;
+  overflow:hidden;text-overflow:ellipsis;transition:color .15s}
+.brand-credit b{color:var(--muted);font-weight:700}
+.brand-credit:hover,.brand-credit:hover b{color:var(--yellow);text-decoration:underline}
 .tabs{display:flex;align-items:center;justify-content:center;gap:2px}
 .tab{font-family:var(--fn);font-size:clamp(16px,1.75vw,24px);text-transform:uppercase;letter-spacing:.6px;color:rgba(255,255,255,.55);
   padding:10px clamp(8px,.9vw,18px) 12px;position:relative;transition:color .15s;white-space:nowrap}
@@ -348,7 +353,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 /* ---------- barra do controle ---------- */
 .gp-bar{position:fixed;left:0;right:0;bottom:0;height:var(--foot);z-index:20;display:flex;align-items:center;justify-content:flex-end;gap:26px;
   padding:0 26px;background:linear-gradient(0deg, rgba(3,12,44,.95), rgba(3,12,44,.7));border-top:1px solid rgba(255,255,255,.08);
-  font-family:var(--fn);font-size:16px;letter-spacing:.5px;text-transform:uppercase;color:rgba(255,255,255,.55);transition:color .2s}
+  font-family:var(--fn);font-size:16px;letter-spacing:.5px;text-transform:uppercase;color:rgba(255,255,255,.55);
+  transition:color .2s, opacity .25s, transform .25s}
+/* usando mouse/teclado: some tudo que é dica de controle (igual no jogo) */
+body.kbm .gp-bar{opacity:0;transform:translateY(100%);pointer-events:none}
+body.kbm .tabs .kbd,body.kbm .btn-a,body.kbm .gp-x{display:none}
 .gp-bar.on{color:#fff}
 .gp-bar span{display:flex;align-items:center;gap:8px}
 .gp{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:50%;font-weight:400;font-size:14px;

@@ -766,6 +766,22 @@ function gpAction(){
 }
 function winCmd(action){ fetch("/api/window",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})}).catch(()=>{}); }
 
+/* controle x mouse/teclado: as dicas de controle só aparecem enquanto você usa o controle */
+let INPUT = null, _mm = 0, _mmT = 0;
+function setInput(mode){
+  if(INPUT === mode) return;
+  INPUT = mode;
+  document.body.classList.toggle("kbm", mode === "kbm");
+}
+window.addEventListener("mousemove", e => {
+  const now = performance.now();
+  if(now - _mmT > 400) _mm = 0;            // ignora tremidinha: precisa mexer de verdade
+  _mmT = now; _mm += Math.abs(e.movementX) + Math.abs(e.movementY);
+  if(_mm > 14) setInput("kbm");
+}, {passive:true});
+for(const ev of ["mousedown", "wheel", "keydown", "touchstart"]) window.addEventListener(ev, () => setInput("kbm"), {passive:true});
+setInput("kbm");                              // o navegador só mostra o controle depois do 1º botão
+
 function gpLoop(){
   const pads = navigator.getGamepads ? navigator.getGamepads() : [];
   let gp = null; for(const p of pads){ if(p){ gp = p; break; } }
@@ -774,6 +790,7 @@ function gpLoop(){
     const b = gp.buttons.map(x=>x.pressed);
     // o controle é do sistema todo: se o foco está no Fortnite (ou em outra janela), o HUD ignora os botões
     if(!document.hasFocus() || document.hidden){ gpPrev = b; requestAnimationFrame(gpLoop); return; }
+    if(b.some(x=>x) || gp.axes.some(a=>Math.abs(a) > 0.35)) setInput("pad");
     const hit = i => b[i] && !gpPrev[i];
     if(hit(5) || hit(15)) gpTab(1);       // RB / D-pad direita
     if(hit(4) || hit(14)) gpTab(-1);      // LB / D-pad esquerda
