@@ -127,10 +127,11 @@ function render(){
   const loading = fullLoading();
   const has = DATA.matches.length > 0 && !FORCE_TUT && !loading;
   $("#empty-state").classList.toggle("hidden", has);
-  for(const p of ["last","dash","map","event"]) $("#page-"+p).classList.toggle("hidden", !has || PAGE!==p);
+  for(const p of ["last","dash","map","rank","event"]) $("#page-"+p).classList.toggle("hidden", !has || PAGE!==p);
   if(loading){ renderLoading(); return; }
   if(!has){ renderEmpty(); return; }
-  if(PAGE==="last") renderLast(); else if(PAGE==="dash") renderDash(); else if(PAGE==="event") renderEvent(); else renderMap();
+  if(PAGE==="last") renderLast(); else if(PAGE==="dash") renderDash(); else if(PAGE==="event") renderEvent();
+  else if(PAGE==="rank") renderRank(); else renderMap();
 }
 
 function setPage(key){
@@ -687,6 +688,111 @@ function evRow(label, p, sub, img, hl){
     <div class="ev-rp">${pct(p)}</div><div class="ev-bar"><i style="width:${Math.max(0.8, Math.min(100, p*100))}%"></i></div></div>`;
 }
 
+/* ---------- Ranking online ---------- */
+const RK = {mode: "all", period: "30d", res: null, key: "", t: 0, busy: false};
+const RK_MODES = ["all", "solo", "duo", "trio", "squad"];
+const RK_MODE_PT = {all: "todos os modos", solo: "solo", duo: "dupla", trio: "trio", squad: "quarteto"};
+const fmt1 = v => (Math.round(v*10)/10).toLocaleString("pt-BR", {minimumFractionDigits: 1, maximumFractionDigits: 1});
+
+async function rkFetch(force){
+  const key = RK.mode + "|" + RK.period;
+  if(RK.busy || (!force && RK.key === key && Date.now() - RK.t < 60000)) return;
+  RK.busy = true;
+  try{
+    const r = await fetch(`/api/ranking?mode=${RK.mode}&period=${RK.period}`, {cache: "no-store"});
+    const res = await r.json();
+    if(key === RK.mode + "|" + RK.period){ RK.res = res; RK.key = key; RK.t = Date.now(); }
+  }catch(e){ RK.res = {error: "sem conexão com o Chest HUD"}; }
+  RK.busy = false;
+  if(PAGE === "rank") renderRank();
+  if(RK.key !== RK.mode + "|" + RK.period) rkFetch(true);   // trocou o filtro enquanto carregava
+}
+function rkSet(kind, v){
+  RK[kind] = v;
+  document.querySelectorAll(`#rk-${kind} .seg-btn`).forEach(b => b.classList.toggle("active", b.dataset.v === v));
+  renderRank();
+}
+function rkCycle(dir){ rkSet("mode", RK_MODES[(RK_MODES.indexOf(RK.mode) + dir + RK_MODES.length) % RK_MODES.length]); }
+document.querySelectorAll("#rk-mode .seg-btn").forEach(b => b.addEventListener("click", () => rkSet("mode", b.dataset.v)));
+document.querySelectorAll("#rk-period .seg-btn").forEach(b => b.addEventListener("click", () => rkSet("period", b.dataset.v)));
+
+function renderRank(){
+  rkFetch(false);
+  const fresh = RK.key === RK.mode + "|" + RK.period;
+  const R = fresh ? RK.res : null, rk = R && R.ranking, st = (RK.res && RK.res.state) || {}, me = rk && rk.me;
+  const off = st.enabled === false;
+  const rkInfo = id => (R && R.skinInfo && R.skinInfo[id]) || skinInfo(id);
+  const where = `${RK.mode === "all" ? "" : " em " + RK_MODE_PT[RK.mode]}${RK.period === "30d" ? " nos últimos 30 dias" : ""}`;
+  $("#rk-sub").textContent = rk
+    ? `Média de baús por partida · ${RK_MODE_PT[RK.mode]} · ${RK.period === "30d" ? "últimos 30 dias" : "desde o início"} · mínimo ${rk.min} partidas · ${rk.total} no ranking`
+    : "Média de baús por partida";
+
+  // card "você"
+  let you;
+  if(off){
+    you = `<div class="rk-you off"><div class="rk-you-l">VOCÊ</div><b>Fora do ranking</b>
+      <span>Ligue "Participar do ranking" lá embaixo para aparecer.</span>`;
+  } else if(!rk){
+    you = `<div class="rk-you"><div class="rk-you-l">VOCÊ</div><b class="rk-wait">${R && R.error ? "Sem conexão" : "Carregando…"}</b>`;
+  } else if(me && me.rank){
+    you = `<div class="rk-you"><div class="rk-you-l">SUA POSIÇÃO</div>
+      <div class="rk-you-pos"><small>#</small>${me.rank}<em>de ${rk.total}</em></div>
+      <span><b>${fmt1(me.avg)}</b> baús por partida · ${me.n} partidas · recorde ${me.best}</span>`;
+  } else {
+    const n = (me && me.n) || 0, need = rk.min;
+    you = `<div class="rk-you"><div class="rk-you-l">VOCÊ</div>
+      <b>${n ? `Faltam ${need - n} partida${need - n > 1 ? "s" : ""}` : "Ainda sem partidas aqui"}</b>
+      <div class="xp-bar"><i style="width:${Math.min(100, n / need * 100)}%"></i></div>
+      <span>${n} de ${need} partidas${where} para entrar no ranking</span>`;
+  }
+  if(!off && st.state === "syncing") you += `<p class="rk-sync">Enviando suas partidas…${st.pending ? " faltam " + st.pending : ""}</p>`;
+  you += `</div>`;
+
+  // pódio (2º, 1º, 3º)
+  const rows = (rk && rk.rows) || [];
+  const medal = ["ouro", "prata", "bronze"];
+  const pod = [1, 0, 2].map(i => rows[i]).map(r => {
+    if(!r) return `<div class="rk-pod empty"></div>`;
+    const info = rkInfo(r.skin), [c1, c2] = skinColors(info);
+    return `<div class="rk-pod p${r.rank} ${me && me.id === r.id ? "me" : ""}" style="--c1:${c1};--c2:${c2}">
+      <img src="${skinUrl(r.skin)}" alt="" onerror="this.style.visibility='hidden'">
+      <div class="rk-medal ${medal[r.rank - 1]}">${r.rank}</div>
+      <div class="rk-pod-band"><div class="rk-pod-name">${esc(r.name)}</div>
+        <div class="rk-pod-avg">${fmt1(r.avg)}<small>baús / partida</small></div>
+        <div class="rk-pod-n">${r.n} partidas · recorde ${r.best}</div></div></div>`;
+  }).join("");
+  $("#rk-top").innerHTML = you + (rows.length ? `<div class="rk-podium">${pod}</div>` : "");
+
+  // tabela
+  let body;
+  if(R && R.error && !rk) body = `<p class="sub">Não deu para carregar o ranking agora (${esc(R.error)}). Tenta de novo em instantes.</p>`;
+  else if(!rk) body = `<p class="sub">Carregando…</p>`;
+  else if(!rows.length) body = `<p class="sub">Ninguém tem ${rk.min} partidas${where} ainda. Seja o primeiro!</p>`;
+  else body = `<div class="hist rk-list"><table><thead><tr><th>#</th><th>Jogador</th><th>Média</th><th>Partidas</th><th>Recorde</th><th>Vitórias</th></tr></thead><tbody>
+    ${rows.map(r => `<tr class="${me && me.id === r.id ? "sel" : ""}"><td class="num ${r.rank <= 3 ? "gold" : ""}">${r.rank}</td>
+      <td class="h-skin rk-name"><img src="${skinUrl(r.skin, "smallicon")}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">${esc(r.name)}</td>
+      <td class="num gold">${fmt1(r.avg)}</td><td class="num">${r.n}</td><td class="num">${r.best}</td><td class="num">${r.wins || "–"}</td></tr>`).join("")}
+    </tbody></table></div>`;
+  $("#rk-table").innerHTML = `<h3>Top 100 <span class="h3-sub">${rk ? "atualiza a cada minuto" : ""}</span></h3>${body}`;
+
+  // participar
+  $("#rk-opt").innerHTML = `<label class="rk-switch"><input type="checkbox" id="rk-on" ${off ? "" : "checked"}><i></i>
+      <b>Participar do ranking</b></label>
+    <p>Envia para o ranking o seu <b>nick</b>, a <b>skin</b> e, de cada partida, o horário, a duração, o modo, a colocação e quando você abriu cada baú.
+      Nada além disso — o ID da sua conta Epic não sai do PC. Desligando, suas partidas são apagadas do ranking.
+      ${st.error && !off ? `<br><span class="rk-err">⚠ ${esc(st.error)}</span>` : ""}</p>`;
+  $("#rk-on").onchange = async e => {
+    const on = e.target.checked;
+    if(!on && !confirm("Sair do ranking? Suas partidas serão apagadas do ranking online.")){ e.target.checked = true; return; }
+    try{
+      const r = await (await fetch("/api/ranking", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({enabled: on})})).json();
+      if(!r.ok && r.error) alert("Não deu para sair do ranking agora: " + r.error);
+    }catch(err){}
+    RK.t = 0;
+    setTimeout(() => rkFetch(true), on ? 5000 : 300);
+  };
+}
+
 /* ---------- gráficos ---------- */
 function chartCard(title,svg){return `<div class="panel chart-card"><h3>${title}</h3>${svg}</div>`;}
 
@@ -833,13 +939,14 @@ $("#folder-btn").addEventListener("click",async()=>{
 });
 
 /* ---------- Controle (Xbox / gamepad) ---------- */
-const GP_PAGES = ["last", "map", "dash", "event"];
+const GP_PAGES = ["last", "map", "dash", "rank", "event"];
 let gpPrev = [], gpOn = false;
 function gpTab(dir){ const i = GP_PAGES.indexOf(PAGE); setPage(GP_PAGES[(i+dir+GP_PAGES.length)%GP_PAGES.length]); }
 function gpAction(){
   if(PAGE==="last") toggleDetail();
   else if(PAGE==="map") setMapMode(MAP_MODE==="spawns" ? "last" : "spawns");
   else if(PAGE==="event") evCyclePace(1);
+  else if(PAGE==="rank") rkCycle(1);
 }
 function winCmd(action){ fetch("/api/window",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})}).catch(()=>{}); }
 

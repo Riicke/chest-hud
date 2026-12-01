@@ -492,3 +492,55 @@ body.kbm .tabs .kbd,body.kbm .btn-a,body.kbm .gp-x{display:none}
 }
 #ev-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}
 @media (max-width:1250px){#ev-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* ---------- ranking ---------- */
+.rk-filters{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.rk-top{display:grid;grid-template-columns:minmax(240px,300px) 1fr;gap:18px;align-items:stretch}
+.rk-you{position:relative;padding:20px 22px;background:linear-gradient(160deg, rgba(8,30,92,.86), rgba(4,14,48,.86));
+  border:1px solid var(--stroke);clip-path:polygon(0 0,100% 0,100% calc(100% - 22px),calc(100% - 22px) 100%,0 100%);
+  display:flex;flex-direction:column;gap:10px;justify-content:center}
+.rk-you-l{font-family:var(--fn);font-size:15px;color:var(--yellow);letter-spacing:1px}
+.rk-you > b{font-family:var(--fn);font-weight:400;font-size:30px;line-height:1.05;text-transform:uppercase}
+.rk-you.off > b{color:var(--muted)}
+.rk-you > span{color:var(--muted);font-size:13px;font-weight:600}
+.rk-you > span b{color:#fff;font-family:var(--fn);font-weight:400;font-size:18px}
+.rk-you-pos{font-family:var(--fn);font-size:86px;line-height:.9;color:#fff;text-shadow:0 4px 0 rgba(0,0,0,.25)}
+.rk-you-pos small{font-size:40px;color:var(--yellow);margin-right:2px}
+.rk-you-pos em{font-style:normal;font-size:18px;color:var(--muted);margin-left:10px;letter-spacing:.5px}
+.rk-you .xp-bar i{transition:width .8s ease}
+.rk-sync{font-size:12px;color:var(--teal);font-weight:700}
+.rk-podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:14px;align-items:end;min-height:300px}
+.rk-pod{position:relative;height:270px;overflow:hidden;background:linear-gradient(160deg,var(--c1),var(--c2));
+  border:2px solid rgba(255,255,255,.2);box-shadow:0 14px 40px rgba(0,8,40,.4);animation:rkUp .5s ease both}
+.rk-pod.p1{height:310px;border-color:var(--yellow);box-shadow:0 0 0 3px rgba(255,224,58,.25),0 18px 50px rgba(0,8,40,.5)}
+.rk-pod.p2{animation-delay:.08s}.rk-pod.p3{animation-delay:.16s}
+.rk-pod.empty{background:rgba(6,22,70,.4);border-style:dashed;box-shadow:none;height:220px}
+.rk-pod.me{outline:3px solid var(--green);outline-offset:-3px}
+.rk-pod img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
+.rk-medal{position:absolute;top:10px;left:10px;width:40px;height:40px;display:grid;place-items:center;font-family:var(--fn);font-size:24px;
+  color:#1d1300;transform:skewX(-8deg);box-shadow:0 4px 0 rgba(0,0,0,.3)}
+.rk-medal.ouro{background:linear-gradient(180deg,#fff27a,#ffb800)}
+.rk-medal.prata{background:linear-gradient(180deg,#ffffff,#a9b8cc)}
+.rk-medal.bronze{background:linear-gradient(180deg,#ffc58a,#c0702a)}
+.rk-pod-band{position:absolute;left:0;right:0;bottom:0;padding:34px 12px 10px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.88) 40%)}
+.rk-pod-name{font-family:var(--fn);font-size:20px;line-height:1.05;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk-pod-avg{font-family:var(--fn);font-size:38px;line-height:1;color:var(--yellow);margin-top:4px}
+.rk-pod-avg small{font-size:12px;color:#d7e6ff;margin-left:6px;letter-spacing:.3px}
+.rk-pod-n{font-size:11px;color:#d7e6ff;font-weight:600;margin-top:3px}
+@keyframes rkUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
+.rk-list{max-height:none}
+.rk-list tbody tr{cursor:default}
+.rk-list tr.sel td{background:rgba(123,227,90,.16)}
+.rk-name{color:#fff!important;font-size:13px!important;font-weight:700}
+.rk-opt{display:flex;gap:22px;align-items:center}
+.rk-opt p{font-size:12.5px;color:var(--muted);line-height:1.5;margin:0}
+.rk-opt p b{color:#fff}
+.rk-err{color:var(--red);font-weight:700}
+.rk-switch{display:flex;align-items:center;gap:12px;cursor:pointer;flex:none;font-family:var(--fn);font-size:18px;text-transform:uppercase}
+.rk-switch b{font-weight:400}
+.rk-switch input{display:none}
+.rk-switch i{width:52px;height:28px;border-radius:14px;background:rgba(255,255,255,.18);position:relative;transition:background .2s}
+.rk-switch i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s}
+.rk-switch input:checked + i{background:var(--green)}
+.rk-switch input:checked + i::after{transform:translateX(24px)}
+@media(max-width:1100px){.rk-top{grid-template-columns:1fr}.rk-opt{flex-direction:column;align-items:flex-start}}

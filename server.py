@@ -2,7 +2,8 @@
 """
 server.py - servidor local do Chest HUD.
 Roda o watcher (via core.py), serve a interface web em web/ e expoe /api/data.
-Abre a pagina no navegador padrao. Nada sai do seu PC.
+Abre a pagina no navegador padrao. Fora o ranking online (ranking.py, pode desligar),
+nenhum dado do jogo sai do seu PC.
 """
 
 import json
@@ -12,9 +13,10 @@ import time
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import core
+import ranking
 import skins
 import updater
 
@@ -243,8 +245,14 @@ def _on_match(key, match, live=False):
             skins.refresh()      # pega os trajes desta partida no log
         except Exception:
             pass
+        ranking.kick()       # manda a partida nova pro ranking
         if _config.get("raise_on_match", True):
             raise_hud_window()
+
+
+def _snapshot():
+    with _lock:
+        return list(_matches.values())
 
 
 _rev = {"n": 0}   # muda quando partidas antigas sao atualizadas (a interface re-renderiza)
@@ -347,6 +355,20 @@ class Handler(BaseHTTPRequestHandler):
                     return
             self._send(404, "sem imagem", "text/plain; charset=utf-8")
             return
+        if path == "/api/ranking":
+            q = parse_qs(urlparse(self.path).query)
+            mode = (q.get("mode") or ["all"])[0]
+            period = (q.get("period") or ["30d"])[0]
+            out = {"state": ranking.public_state(), "ranking": None, "error": None, "skinInfo": {}}
+            try:
+                out["ranking"] = ranking.get(mode, period)
+                ids = {r.get("skin") for r in out["ranking"]["rows"]} - {None}
+                skins.want(ids)
+                out["skinInfo"] = skins.infos(ids)
+            except Exception as e:
+                out["error"] = str(e)[:200] or "sem conexão"
+            self._send(200, json.dumps(out, ensure_ascii=False))
+            return
         if path == "/api/map":
             data = get_map_data()
             self._send(200 if data else 503, json.dumps(data or {"error": "mapa indisponivel"}, ensure_ascii=False))
@@ -373,6 +395,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/update":
             ok = updater.apply()
             self._send(200, json.dumps({"ok": ok, "update": updater.public_state()}))
+            return
+        if path == "/api/ranking":
+            self._send(200, json.dumps(ranking.set_enabled(bool(data.get("enabled")))))
             return
         if path == "/api/window":
             self._send(200, json.dumps(control_window(data.get("action", ""))))
@@ -417,6 +442,7 @@ def main(open_browser=True):
     skins.start()
     _watcher.start()
     updater.start()          # versão instalada: atualiza sozinho pelo GitHub Releases
+    ranking.start(_snapshot) # ranking online de média de baús
     threading.Thread(target=_upgrade_history, daemon=True, name="upgrade").start()
     httpd = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     url = f"http://localhost:{PORT}/"

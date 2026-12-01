@@ -41,6 +41,7 @@
     <button class="tab active" data-page="last">Partidas</button>
     <button class="tab" data-page="map">Mapa</button>
     <button class="tab" data-page="dash">Carreira</button>
+    <button class="tab" data-page="rank">Ranking</button>
     <button class="tab tab-event" data-page="event">Tesouro</button>
     <span class="kbd">RB</span>
   </nav>
@@ -111,6 +112,31 @@
         <div class="locker" id="locker"></div>
       </div>
       <div class="row2" id="dash-charts"></div>
+    </div>
+  </section>
+
+  <!-- RANKING online: média de baús por partida -->
+  <section class="page hidden" id="page-rank">
+    <div class="content">
+      <div class="page-head">
+        <div><h1>Ranking</h1><p id="rk-sub" class="sub">Média de baús por partida</p></div>
+        <div class="rk-filters">
+          <div class="seg" id="rk-mode">
+            <button class="seg-btn active" data-v="all">Todos</button>
+            <button class="seg-btn" data-v="solo">Solo</button>
+            <button class="seg-btn" data-v="duo">Dupla</button>
+            <button class="seg-btn" data-v="trio">Trio</button>
+            <button class="seg-btn" data-v="squad">Quarteto</button>
+          </div>
+          <div class="seg" id="rk-period">
+            <button class="seg-btn active" data-v="30d">30 dias</button>
+            <button class="seg-btn" data-v="all">Geral</button>
+          </div>
+        </div>
+      </div>
+      <div class="rk-top" id="rk-top"></div>
+      <div class="panel" id="rk-table"></div>
+      <div class="panel rk-opt" id="rk-opt"></div>
     </div>
   </section>
 

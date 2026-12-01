@@ -11,14 +11,20 @@ de loot e a sua evolução partida a partida.
   e um histórico clicável com todas.
 - **Mapa**: onde ficam os baús e onde você abriu cada um.
 - **Carreira**: totais, médias, vitórias, K/D e o armário com as skins que você usou.
+- **Ranking**: ranking online de **média de baús por partida** entre todos os jogadores do Chest HUD,
+  por modo (solo, dupla, trio, quarteto) e período (30 dias ou geral). Você entra sozinho, pelo nick
+  do jogo, depois de 10 partidas.
 - **Tesouro**: chances reais do evento Caça ao Tesouro com base nos baús que você abriu.
 - Funciona com **controle** (LB/RB abas, LT/RT partidas, A ação, B minimizar, Y fechar). As dicas
   de controle somem quando você usa mouse ou teclado, igual no jogo.
 - Quando a partida acaba, a janela abre sozinha, maximizada, por cima do jogo.
 
-Nada sai do seu PC: o app só lê os arquivos de replay e o log do Fortnite. Ele baixa da
-internet apenas imagens das skins ([fortnite-api.com](https://fortnite-api.com)) e o mapa
-([fortnite.gg](https://fortnite.gg)). Não mexe nos arquivos do jogo e não pede login.
+O app só lê os arquivos de replay e o log do Fortnite. Não mexe nos arquivos do jogo e não pede login.
+Da internet ele baixa as imagens das skins ([fortnite-api.com](https://fortnite-api.com)) e o mapa
+([fortnite.gg](https://fortnite.gg)). Para o **ranking**, envia o seu nick, a skin e, de cada partida,
+horário, duração, modo, colocação e o momento de cada baú — nada além disso. O ID da conta Epic não
+sai do PC (vai só um código derivado dele). Dá para sair do ranking na própria aba, e suas partidas
+são apagadas de lá.
 
 ## Instalar
 
@@ -60,6 +66,8 @@ as últimas 100).
 | `core.py` | Leitura dos replays (via parser), histórico, estatísticas, traduções. |
 | `skins.py` | Descobre a skin de cada jogador pelo log do Fortnite e baixa as imagens. |
 | `updater.py` | Atualização automática pelas Releases do GitHub. |
+| `ranking.py` | Envia as partidas para o ranking online e busca o ranking. |
+| `ranking-server/` | Servidor do ranking (Python + SQLite em Docker, atrás do Traefik). Veja abaixo. |
 | `web/` | A interface (HTML/CSS/JS puro). |
 | `parser/ChestJson/` | Programa C# (.NET 8) que lê um replay e devolve o JSON da partida. |
 | `third_party/chest-tracker/` | Motor de leitura de replays do [chest-tracker](https://github.com/thedackss/chest-tracker) (MIT), com os ajustes do Chest HUD (KDA, skins, colegas). |
@@ -93,6 +101,28 @@ gh release create v1.0.2 build\installer\ChestHUD_Setup_1.0.2.exe --title "Chest
 ```
 
 O atualizador (`updater.py`) só roda na versão instalada; rodando do código-fonte ele fica desligado.
+
+## Servidor do ranking
+
+`ranking-server/` roda numa VPS com Docker e Traefik (HTTPS automático):
+
+```bash
+# na VPS, com os arquivos em /opt/chest-ranking
+mkdir -p data && chown 10001 data
+docker compose up -d --build
+```
+
+Proteções: a primeira instalação que envia partidas de uma conta fica dona dela (chave secreta
+local); cada partida é conferida (duração, horário, ritmo de baús) e conta uma vez só; há limites
+por IP e por dia; só aparece quem tem 10 partidas no filtro. Para moderar:
+
+```bash
+docker exec chest-ranking python admin.py top          # ranking como o app vê
+docker exec chest-ranking python admin.py find <nick>  # acha a conta
+docker exec chest-ranking python admin.py ban <pid>    # tira do ranking e bloqueia
+```
+
+Para testar o app contra outro servidor, defina `CHESTHUD_RANKING_URL`.
 
 ## Créditos e licença
 

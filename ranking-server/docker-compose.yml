@@ -1,0 +1,42 @@
+# Ranking do Chest HUD. Na VPS: /opt/chest-ranking -> docker compose up -d --build
+services:
+  chest-ranking:
+    build: .
+    image: chest-ranking:latest
+    container_name: chest-ranking
+    restart: unless-stopped
+    volumes:
+      - ./data:/data
+    networks:
+      - web
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 128
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=web"
+      - "traefik.http.routers.chest-ranking.rule=Host(`srv1577292.hstgr.cloud`) && PathPrefix(`/chest-hud/api/`)"
+      - "traefik.http.routers.chest-ranking.entrypoints=websecure"
+      - "traefik.http.routers.chest-ranking.tls=true"
+      - "traefik.http.routers.chest-ranking.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.chest-ranking.middlewares=chest-ranking-rl,chest-ranking-inflight,chest-ranking-body"
+      - "traefik.http.services.chest-ranking.loadbalancer.server.port=8080"
+      # por IP: 5 req/s em média, picos de 20; no máximo 10 conexões simultâneas; corpo até 256 KB
+      - "traefik.http.middlewares.chest-ranking-rl.ratelimit.average=5"
+      - "traefik.http.middlewares.chest-ranking-rl.ratelimit.burst=20"
+      - "traefik.http.middlewares.chest-ranking-inflight.inflightreq.amount=10"
+      - "traefik.http.middlewares.chest-ranking-body.buffering.maxRequestBodyBytes=262144"
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+networks:
+  web:
+    external: true
