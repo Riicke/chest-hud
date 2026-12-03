@@ -163,7 +163,9 @@ def _worker():
         wait = 1800
         if _state.get("enabled", True):
             try:
-                wait = 1800 if _sync() else 300   # erro de rede: tenta de novo em 5 min
+                with _sync_lock:
+                    ok = _sync()
+                wait = 1800 if ok else 300        # erro de rede: tenta de novo em 5 min
             except Exception as e:
                 status["state"], status["error"] = "error", _err("sem conexão com o ranking")
                 print("[ranking]", e)
@@ -172,6 +174,22 @@ def _worker():
             status["state"] = "off"
         _wake.wait(wait)
         _wake.clear()
+
+
+_sync_lock = threading.Lock()
+
+
+def sync_now():
+    """Aba Ranking aberta: manda já o que estiver pendente e esquece o cache, pra mostrar o ranking atualizado."""
+    _cache.clear()
+    if not _get_matches or not _state.get("enabled", True):
+        return
+    with _sync_lock:                       # não roda junto com o envio de fundo
+        try:
+            _sync()
+        except Exception as e:
+            status["state"], status["error"] = "error", _err("sem conexão com o ranking")
+            print("[ranking]", e)
 
 
 def kick():

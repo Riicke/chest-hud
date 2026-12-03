@@ -136,6 +136,7 @@ function render(){
 }
 
 function setPage(key){
+  if(key === "rank" && PAGE !== "rank") rkFetch(true, true);   // abriu o Ranking: envia o pendente e atualiza
   PAGE = key;
   document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active", x.dataset.page===key));
   $(".main").scrollTo({top:0});
@@ -701,12 +702,12 @@ const RK_MODES = ["all", "solo", "duo", "trio", "squad"];
 const RK_MODE_NAME = {all: t("todos os modos"), solo: t("solo"), duo: t("dupla"), trio: t("trio"), squad: t("quarteto")};
 const fmt1 = v => (Math.round(v*10)/10).toLocaleString(LOC, {minimumFractionDigits: 1, maximumFractionDigits: 1});
 
-async function rkFetch(force){
+async function rkFetch(force, fresh){
   const key = RK.mode + "|" + RK.period;
   if(RK.busy || (!force && RK.key === key && Date.now() - RK.t < 60000)) return;
   RK.busy = true;
   try{
-    const r = await fetch(`/api/ranking?mode=${RK.mode}&period=${RK.period}`, {cache: "no-store"});
+    const r = await fetch(`/api/ranking?mode=${RK.mode}&period=${RK.period}${fresh ? "&fresh=1" : ""}`, {cache: "no-store"});
     const res = await r.json();
     if(key === RK.mode + "|" + RK.period){ RK.res = res; RK.key = key; RK.t = Date.now(); }
   }catch(e){ RK.res = {error: t("sem conexão com o Chest HUD")}; }

@@ -380,6 +380,8 @@ class Handler(BaseHTTPRequestHandler):
             q = parse_qs(urlparse(self.path).query)
             mode = (q.get("mode") or ["all"])[0]
             period = (q.get("period") or ["30d"])[0]
+            if q.get("fresh"):
+                ranking.sync_now()          # abriu a aba: envia o pendente e busca de novo
             out = {"state": ranking.public_state(), "ranking": None, "error": None, "skinInfo": {}}
             try:
                 out["ranking"] = ranking.get(mode, period)
