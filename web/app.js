@@ -989,6 +989,42 @@ function gpAction(){
 }
 function winCmd(action){ fetch("/api/window",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})}).catch(()=>{}); }
 
+/* ---------- fechar: minimizar (volta na próxima partida) ou fechar de vez ---------- */
+let ASK = false;
+function askClose(){
+  ASK = true;
+  const el = $("#ask-close");
+  el.innerHTML = `<div class="upd-box ask-box">
+    <img src="img/chest-big.webp" alt="">
+    <h2>${t("Fechar o Chest HUD?")}</h2>
+    <div class="ask-opts">
+      <button class="ask-opt" id="ask-min"><span class="gp a">A</span><b>${t("Minimizar")}</b>
+        <small>${t("Fica na barra de tarefas e volta sozinho quando a próxima partida acabar.")}</small></button>
+      <button class="ask-opt quit" id="ask-quit"><span class="gp y">Y</span><b>${t("Fechar de vez")}</b>
+        <small>${t("Encerra o Chest HUD. As próximas partidas só aparecem quando você abrir de novo.")}</small></button>
+    </div>
+    <button class="mc-link" id="ask-cancel"><span class="gp b">B</span> ${t("Cancelar")}</button></div>`;
+  el.classList.remove("hidden");
+  $("#ask-min").onclick = () => closeChoice("minimize");
+  $("#ask-quit").onclick = () => closeChoice("quit");
+  $("#ask-cancel").onclick = () => closeChoice(null);
+  el.onclick = e => { if(e.target === el) closeChoice(null); };
+}
+async function closeChoice(choice){
+  ASK = false;
+  $("#ask-close").classList.add("hidden");
+  if(choice === "minimize") winCmd("minimize");
+  else if(choice === "quit"){
+    try{ await fetch("/api/quit", {method: "POST"}); }catch(e){}
+    try{ window.close(); }catch(e){}
+    // se a janela não fechar sozinha, avisa que o app já foi encerrado
+    setTimeout(() => { document.body.innerHTML = `<div class="upd"><div class="upd-box"><h2>${t("Chest HUD fechado")}</h2>
+      <p class="upd-msg">${t("Pode fechar esta janela. Para voltar, abra o Chest HUD pelo ícone.")}</p></div></div>`; }, 800);
+  }
+}
+$("#close-btn").addEventListener("click", askClose);
+window.addEventListener("keydown", e => { if(ASK && e.key === "Escape") closeChoice(null); });
+
 /* controle x mouse/teclado: as dicas de controle só aparecem enquanto você usa o controle */
 let INPUT = null, _mm = 0, _mmT = 0;
 function setInput(mode){
@@ -1017,12 +1053,16 @@ function gpLoop(){
     const hit = i => b[i] && !gpPrev[i];
     if(hit(5) || hit(15)) gpTab(1);       // RB / D-pad direita
     if(hit(4) || hit(14)) gpTab(-1);      // LB / D-pad esquerda
+    if(ASK){                              // pergunta de fechar aberta: A minimiza, Y fecha de vez, B cancela
+      if(hit(0)) closeChoice("minimize"); else if(hit(3) || hit(9)) closeChoice("quit"); else if(hit(1)) closeChoice(null);
+      gpPrev = b; requestAnimationFrame(gpLoop); return;
+    }
     if(hit(0)) gpAction();                // A
     if(hit(6)) stepMatch(-1);             // LT: partida anterior
     if(hit(7)) stepMatch(1);              // RT: próxima partida
     if(hit(2) && SEL) selectMatch(DATA.matches.at(-1).id);  // X: volta pra última
     if(hit(1)) winCmd("minimize");        // B
-    if(hit(3) || hit(9)) winCmd("close"); // Y / Start
+    if(hit(3) || hit(9)) askClose();      // Y / Start: pergunta se minimiza ou fecha de vez
     const main = $(".main"); let dy = 0;
     const ay = gp.axes[1] || 0;
     if(Math.abs(ay) > 0.2) dy += ay * 26;

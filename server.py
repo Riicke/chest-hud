@@ -95,7 +95,9 @@ def raise_hud_window():
 
         u.EnumWindows(cb, 0)
         if not found:
-            print("[raise] janela do HUD nao encontrada (abra pelo programa)")
+            # a pessoa fechou a janela no X do navegador: abre de novo (o servidor continuou vigiando)
+            print("[raise] janela do HUD fechada: abrindo de novo")
+            open_app_window(f"http://localhost:{PORT}/")
             return
 
         # Truque: Windows so' deixa trocar o foco se a thread tiver recebido input;
@@ -244,6 +246,26 @@ def control_window(action, game_prefixes=GAME_EXE_PREFIX):
     except Exception as e:
         print("[janela] erro:", e)
         return {"ok": False}
+
+
+def _quit():
+    print("[quit] fechando o Chest HUD")
+    time.sleep(0.4)                     # deixa a resposta chegar na página
+    try:
+        _watcher.stop()
+        with _lock:
+            _persist()
+    except Exception as e:
+        print("[quit] erro salvando:", e)
+    try:
+        if os.name == "nt":
+            u, found = _find_hud_windows()
+            for hwnd in found:
+                u.PostMessageW(hwnd, 0x0010, 0, 0)      # WM_CLOSE
+    except Exception:
+        pass
+    time.sleep(0.3)
+    os._exit(0)
 
 
 def _on_match(key, match, live=False):
@@ -424,6 +446,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/ranking":
             self._send(200, json.dumps(ranking.set_enabled(bool(data.get("enabled")))))
+            return
+        if path == "/api/quit":
+            # "Fechar de vez": fecha a janela do HUD e encerra o servidor (o próximo clique no ícone abre tudo de novo)
+            self._send(200, json.dumps({"ok": True}))
+            threading.Thread(target=_quit, daemon=True).start()
             return
         if path == "/api/window":
             self._send(200, json.dumps(control_window(data.get("action", ""))))

@@ -20,6 +20,9 @@
   <symbol id="ic-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
     <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
   </symbol>
+  <symbol id="ic-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+    <path d="M6 6l12 12M18 6L6 18"/>
+  </symbol>
   <symbol id="ic-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
     <path d="M6 9l6 6 6-6"/>
   </symbol>
@@ -52,6 +55,7 @@
     <div class="currency" title="Baús no total"><img src="img/chest.png" alt=""><span id="chest-total">0</span></div>
     <div class="profile"><img id="profile-img" alt=""><span id="player-name"></span></div>
     <button class="icon-btn" id="folder-btn" title="Pasta de replays"><svg><use href="#ic-folder"/></svg></button>
+    <button class="icon-btn close-btn" id="close-btn" title="Fechar"><svg><use href="#ic-close"/></svg></button>
   </div>
 </header>
 
@@ -176,6 +180,9 @@
   <!-- sem partidas ainda: tutorial de como ligar os replays -->
   <div class="empty hidden" id="empty-state"></div>
 </main>
+
+<!-- fechar: minimizar ou fechar de vez -->
+<div class="upd ask hidden" id="ask-close"></div>
 
 <!-- atualização automática em andamento -->
 <div class="upd hidden" id="upd"></div>

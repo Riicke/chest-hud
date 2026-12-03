@@ -36,6 +36,10 @@ const EN = {
   "Todos": "All", "Solo": "Solo", "Dupla": "Duos", "Trio": "Trios", "Quarteto": "Squads",
   "30 dias": "30 days", "Geral": "All time", "Tesouros da temporada": "Season treasures",
   "Abas": "Tabs", "Ação": "Action", "Minimizar": "Minimize", "Fechar": "Close",
+  "Fechar o Chest HUD?": "Close Chest HUD?", "Fechar de vez": "Quit for good", "Cancelar": "Cancel",
+  "Fica na barra de tarefas e volta sozinho quando a próxima partida acabar.": "Stays in the taskbar and comes back by itself when your next match ends.",
+  "Encerra o Chest HUD. As próximas partidas só aparecem quando você abrir de novo.": "Shuts Chest HUD down. New matches only show up after you open it again.",
+  "Chest HUD fechado": "Chest HUD closed", "Pode fechar esta janela. Para voltar, abra o Chest HUD pelo ícone.": "You can close this window. To come back, open Chest HUD from its icon.",
 
   // ---- atualização
   "(código-fonte)": "(source code)",
