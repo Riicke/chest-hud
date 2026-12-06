@@ -61,6 +61,13 @@ def get_map_data():
 # ----- estado em memoria -----
 _lock = threading.Lock()
 _config = core.load_json(core.CONFIG_FILE, {})
+# Abrir o HUD sozinho quando a partida acaba. Desligado por padrão desde o fim da temporada (dez/2026):
+# o app continua lendo as partidas, mas só aparece quando a pessoa abre. Dá pra ligar no sino do topo.
+AUTO_OPEN_DEFAULT = False
+
+
+def _auto_open():
+    return bool(_config.get("auto_open", AUTO_OPEN_DEFAULT))
 _demos_dir = _config.get("demos_dir", str(core.DEFAULT_DEMOS))
 _hist = core.load_json(core.HISTORY_FILE, {"matches": {}, "processed": []})
 _matches = _hist.get("matches", {})
@@ -283,7 +290,7 @@ def _on_match(key, match, live=False):
         except Exception:
             pass
         ranking.kick()       # manda a partida nova pro ranking
-        if _config.get("raise_on_match", True):
+        if _auto_open():
             raise_hud_window()
 
 
@@ -379,6 +386,7 @@ class Handler(BaseHTTPRequestHandler):
             payload["loading"] = dict(prog) if prog else None   # 1ª leitura da pasta em andamento
             payload["version"] = updater.state["current"]
             payload["update"] = updater.public_state()
+            payload["autoOpen"] = _auto_open()
             # estado da pasta de replays (a tela de tutorial usa isso quando ainda não há partidas)
             try:
                 d = core.Path(_demos_dir)
@@ -446,6 +454,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/ranking":
             self._send(200, json.dumps(ranking.set_enabled(bool(data.get("enabled")))))
+            return
+        if path == "/api/settings":
+            if "autoOpen" in data:
+                _config["auto_open"] = bool(data.get("autoOpen"))
+                core.save_json(core.CONFIG_FILE, _config)
+            self._send(200, json.dumps({"ok": True, "autoOpen": _auto_open()}))
             return
         if path == "/api/quit":
             # "Fechar de vez": fecha a janela do HUD e encerra o servidor (o próximo clique no ícone abre tudo de novo)

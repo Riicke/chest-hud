@@ -44,6 +44,7 @@ async function load(){
     DATA = d;
     if(handleUpdate(d)) return;
     renderStatus();
+    renderAutoOpen();
     if(sig !== SIG){ SIG = sig; render(); }
     // partida nova = volta pra última, notifica e foca. Nunca durante a 1ª leitura do histórico
     // (nem no primeiro poll depois dela), senão cada replay antigo viraria uma notificação.
@@ -100,6 +101,7 @@ function onNewMatch(m){
   SEL = null;
   if(PAGE !== "last") setPage("last"); else render();
   $(".main").scrollTo({top:0});
+  if(!DATA.autoOpen) return;     // "abrir sozinho" desligado: atualiza a tela, mas não chama atenção
   try{
     if("Notification" in window && Notification.permission === "granted"){
       const n = new Notification(t("Chest HUD — partida analisada"), {
@@ -109,6 +111,29 @@ function onNewMatch(m){
   }catch(e){}
   try{ window.focus(); }catch(e){}
 }
+
+/* ---------- abrir sozinho no fim da partida (sino do topo) ---------- */
+function renderAutoOpen(){
+  const on = !!DATA.autoOpen, b = $("#bell-btn");
+  b.classList.toggle("off", !on);
+  b.title = on ? t("Abre sozinho quando a partida acaba (clique para desligar)")
+               : t("Não abre sozinho quando a partida acaba (clique para ligar)");
+  const note = $("#season-note");
+  note.classList.toggle("hidden", on || localStorage.getItem("chesthud.seasonNote") === "ok");
+  if(!note.dataset.done){
+    note.dataset.done = 1;
+    note.innerHTML = `<b>${t("Temporada encerrada")}</b><span>${t("O Chest HUD não abre mais sozinho quando a partida acaba. As partidas continuam sendo lidas; para ver, é só abrir o app. Para voltar a abrir sozinho, clique no sino lá em cima.")}</span>
+      <button class="mc-link" id="season-ok">${t("ENTENDI")}</button>`;
+    $("#season-ok").onclick = () => { localStorage.setItem("chesthud.seasonNote", "ok"); note.classList.add("hidden"); };
+  }
+}
+$("#bell-btn").addEventListener("click", async () => {
+  try{
+    const r = await (await fetch("/api/settings", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({autoOpen: !DATA.autoOpen})})).json();
+    DATA.autoOpen = r.autoOpen; renderAutoOpen();
+  }catch(e){}
+});
 
 function renderStatus(){
   const st = DATA.status || "";
@@ -999,7 +1024,7 @@ function askClose(){
     <h2>${t("Fechar o Chest HUD?")}</h2>
     <div class="ask-opts">
       <button class="ask-opt" id="ask-min"><span class="gp a">A</span><b>${t("Minimizar")}</b>
-        <small>${t("Fica na barra de tarefas e volta sozinho quando a próxima partida acabar.")}</small></button>
+        <small>${DATA && DATA.autoOpen ? t("Fica na barra de tarefas e volta sozinho quando a próxima partida acabar.") : t("Fica na barra de tarefas, lendo as partidas, até você abrir de novo.")}</small></button>
       <button class="ask-opt quit" id="ask-quit"><span class="gp y">Y</span><b>${t("Fechar de vez")}</b>
         <small>${t("Encerra o Chest HUD. As próximas partidas só aparecem quando você abrir de novo.")}</small></button>
     </div>

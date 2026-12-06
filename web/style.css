@@ -365,6 +365,16 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .upd-msg{font-size:14px;color:#fff;font-weight:600}
 /* pergunta ao fechar */
 .close-btn:hover{background:rgba(255,90,90,.35)}
+.bell-btn .slash{display:none}
+.bell-btn.off{color:var(--faint)}
+.bell-btn.off .slash{display:inline}
+.bell-btn:not(.off){color:var(--yellow)}
+/* aviso de fim de temporada */
+.season-note{position:relative;z-index:5;display:flex;align-items:center;gap:14px;margin:12px 24px 0;padding:10px 14px;
+  background:linear-gradient(90deg,rgba(255,224,58,.16),rgba(255,224,58,.05));border:1px solid rgba(255,224,58,.35);font-size:12.5px;color:#fff}
+.season-note b{font-family:var(--fn);font-weight:400;font-size:16px;color:var(--yellow);text-transform:uppercase;flex:none}
+.season-note span{flex:1;color:#dfe8ff;line-height:1.4}
+.season-note .mc-link{flex:none;width:auto;padding:6px 16px;margin:0}
 .ask{z-index:70}
 .ask-box{width:min(620px,92vw)}
 .ask-box img{width:84px;height:84px}

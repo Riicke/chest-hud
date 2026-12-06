@@ -23,6 +23,9 @@
   <symbol id="ic-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
     <path d="M6 6l12 12M18 6L6 18"/>
   </symbol>
+  <symbol id="ic-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/><path class="slash" d="M4 4l16 16"/>
+  </symbol>
   <symbol id="ic-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
     <path d="M6 9l6 6 6-6"/>
   </symbol>
@@ -54,12 +57,16 @@
     <div class="status"><i class="dot"></i><span id="status-text">conectando…</span></div>
     <div class="currency" title="Baús no total"><img src="img/chest.png" alt=""><span id="chest-total">0</span></div>
     <div class="profile"><img id="profile-img" alt=""><span id="player-name"></span></div>
+    <button class="icon-btn bell-btn" id="bell-btn"><svg><use href="#ic-bell"/></svg></button>
     <button class="icon-btn" id="folder-btn" title="Pasta de replays"><svg><use href="#ic-folder"/></svg></button>
     <button class="icon-btn close-btn" id="close-btn" title="Fechar"><svg><use href="#ic-close"/></svg></button>
   </div>
 </header>
 
 <main class="main">
+  <!-- aviso: o HUD não abre mais sozinho no fim da partida (fim de temporada) -->
+  <div class="season-note hidden" id="season-note"></div>
+
   <!-- ÚLTIMA PARTIDA: o lobby -->
   <section class="page" id="page-last">
     <div class="lobby">
