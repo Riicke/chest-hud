@@ -1,0 +1,31 @@
+name: Build Fortnite Replay Browser
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'parser/ReplayBrowser/**'
+      - 'third_party/chest-tracker/**'
+      - '.github/workflows/replay-browser.yml'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Install WebAssembly tools
+        run: dotnet workload install wasm-tools
+      - name: Publish browser app
+        run: dotnet publish parser/ReplayBrowser/ReplayBrowser.csproj -c Release -o publish
+      - name: Upload HTML and WASM
+        uses: actions/upload-artifact@v4
+        with:
+          name: leitor-replay-fortnite
+          path: publish/wwwroot/
+          if-no-files-found: error
+          retention-days: 14
