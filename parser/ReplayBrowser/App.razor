@@ -1,0 +1,46 @@
+@page "/"
+@using System.Text.Json
+@using Microsoft.AspNetCore.Components.Forms
+@using ChestTracker
+
+<PageTitle>Leitor de Replay Fortnite</PageTitle>
+<main>
+    <h1>Leitor de Replay Fortnite</h1>
+    <p>Selecione um arquivo .replay. A análise acontece localmente no navegador.</p>
+    <InputFile OnChange="ReadReplay" accept=".replay" />
+    @if (!string.IsNullOrWhiteSpace(status))
+    {
+        <p>@status</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(result))
+    {
+        <pre>@result</pre>
+    }
+</main>
+
+@code {
+    private string status = "";
+    private string result = "";
+
+    private async Task ReadReplay(InputFileChangeEventArgs e)
+    {
+        status = "Lendo arquivo...";
+        result = "";
+        try
+        {
+            await using var input = e.File.OpenReadStream(500 * 1024 * 1024);
+            using var memory = new MemoryStream();
+            await input.CopyToAsync(memory);
+            memory.Position = 0;
+            status = "Analisando replay...";
+            var record = new ReplayAnalyzer().Analyze(memory, e.File.Name, null);
+            result = JsonSerializer.Serialize(new { status = "ok", match = record },
+                new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true });
+            status = "Análise concluída.";
+        }
+        catch (Exception ex)
+        {
+            status = "Não foi possível analisar: " + (ex.InnerException?.Message ?? ex.Message);
+        }
+    }
+}
